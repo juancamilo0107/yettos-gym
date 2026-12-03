@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
-  base: '/yettos-gym/',
+  // Rutas relativas: funciona sin importar mayúsculas en el nombre del repositorio.
+  base: './',
   plugins: [react(), tailwindcss()],
 })
