@@ -41,3 +41,13 @@ export function formatDateTime(ts: string | null | undefined): string {
     timeStyle: 'short',
   }).format(new Date(ts))
 }
+
+/** Quita tildes y pasa a minúsculas, igual que la búsqueda de la base de datos. */
+export function normalizeSearch(s: string): string {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+}
+
+export function planDuration(unit: 'months' | 'days', qty: number): string {
+  if (unit === 'months') return qty === 1 ? '1 mes' : `${qty} meses`
+  return qty === 1 ? '1 día' : `${qty} días`
+}

@@ -46,3 +46,60 @@ export interface PaymentMethod {
   active: boolean
   sort_order: number
 }
+
+export interface Plan {
+  id: string
+  name: string
+  duration_unit: 'months' | 'days'
+  duration_qty: number
+  price: string
+  includes_coaching: boolean
+  is_day_pass: boolean
+  active: boolean
+  sort_order: number
+}
+
+export type DocType = 'CC' | 'TI' | 'RC' | 'CE' | 'PA' | 'PPT'
+
+export const DOC_TYPES: { value: DocType; label: string }[] = [
+  { value: 'CC', label: 'Cédula de ciudadanía' },
+  { value: 'TI', label: 'Tarjeta de identidad' },
+  { value: 'RC', label: 'Registro civil' },
+  { value: 'CE', label: 'Cédula de extranjería' },
+  { value: 'PA', label: 'Pasaporte' },
+  { value: 'PPT', label: 'Permiso por protección temporal' },
+]
+
+export type FieldType = 'text' | 'number' | 'date' | 'boolean'
+
+export const FIELD_TYPE_LABEL: Record<FieldType, string> = {
+  text: 'Texto',
+  number: 'Número',
+  date: 'Fecha',
+  boolean: 'Sí / No',
+}
+
+export interface CustomField {
+  id: string
+  label: string
+  field_type: FieldType
+  active: boolean
+  sort_order: number
+}
+
+export interface Member {
+  id: string
+  first_names: string
+  last_names: string
+  doc_type: DocType
+  doc_number: string
+  phone: string
+  birth_date: string
+  notes: string
+  guardian_name: string
+  guardian_doc: string
+  guardian_phone: string
+  extra: Record<string, string | number | boolean | null>
+  created_at: string
+  updated_at: string
+}

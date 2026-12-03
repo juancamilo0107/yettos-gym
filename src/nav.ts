@@ -9,10 +9,13 @@ export interface NavItem {
 
 const ALL: Role[] = ['owner', 'admin', 'reception', 'trainer']
 const MANAGERS: Role[] = ['owner', 'admin']
+const FRONT_DESK: Role[] = ['owner', 'admin', 'reception']
 
 // Menú según el rol. Las secciones de las siguientes fases se agregan aquí a medida que se construyen.
 export const NAV: NavItem[] = [
   { to: '/', label: 'Inicio', icon: 'home', roles: ALL },
+  { to: '/socios', label: 'Socios', icon: 'members', roles: ALL },
+  { to: '/planes', label: 'Planes', icon: 'plans', roles: FRONT_DESK },
   { to: '/usuarios', label: 'Usuarios', icon: 'users', roles: MANAGERS },
   { to: '/configuracion', label: 'Configuración', icon: 'settings', roles: MANAGERS },
   { to: '/cuenta', label: 'Mi cuenta', icon: 'user', roles: ALL },
@@ -23,6 +26,14 @@ export function navFor(role: Role | undefined) {
 }
 
 export function canAccess(path: string, role: Role | undefined) {
-  const item = NAV.find((n) => n.to === path)
+  const item = NAV.find((n) => n.to === path || path.startsWith(n.to + '/'))
   return Boolean(item && role && item.roles.includes(role))
+}
+
+export function canEditMembers(role: Role | undefined) {
+  return role === 'owner' || role === 'admin' || role === 'reception'
+}
+
+export function isManager(role: Role | undefined) {
+  return role === 'owner' || role === 'admin'
 }

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Spinner, Textarea } from '../components/ui'
+import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Spinner, Textarea } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { errorMessage, supabase } from '../lib/supabase'
 import { formatDate, formatMoney, parseMoneyInput } from '../lib/format'
-import type { GymSettings, PaymentMethod, ScheduleEntry } from '../lib/types'
+import { FIELD_TYPE_LABEL, type CustomField, type FieldType, type GymSettings, type PaymentMethod, type ScheduleEntry } from '../lib/types'
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<GymSettings | null>(null)
@@ -39,6 +39,7 @@ export default function SettingsPage() {
         <div className="xl:col-span-2">
           <TemplateCard settings={settings} methods={methods} onSaved={load} />
         </div>
+        <CustomFieldsCard />
       </div>
     </>
   )
@@ -358,6 +359,95 @@ function MethodDialog({ method, onClose, onSaved }: { method: PaymentMethod | nu
           <input type="checkbox" checked={isCash} onChange={(e) => setIsCash(e.target.checked)} className="h-4 w-4 accent-[#E08A3C]" />
           Es efectivo (entra en el conteo de la caja)
         </label>
+        {error && <Alert>{error}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" loading={busy}>Guardar</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function CustomFieldsCard() {
+  const [fields, setFields] = useState<CustomField[]>([])
+  const [editing, setEditing] = useState<CustomField | 'new' | null>(null)
+  const [error, setError] = useState('')
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.from('member_custom_fields').select('*').order('active', { ascending: false }).order('sort_order').order('label')
+    if (error) setError(errorMessage(error))
+    else setFields(data as CustomField[])
+  }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  async function toggle(f: CustomField) {
+    setError('')
+    const { error } = await supabase.from('member_custom_fields').update({ active: !f.active }).eq('id', f.id)
+    if (error) setError(errorMessage(error))
+    else load()
+  }
+
+  return (
+    <Card title="Campos extra de los socios" actions={<Button variant="secondary" onClick={() => setEditing('new')}><Icon name="plus" className="h-4 w-4" /> Agregar</Button>}>
+      {error && <div className="mb-3"><Alert>{error}</Alert></div>}
+      {fields.length === 0 ? (
+        <p className="text-sm text-muted">No hay campos extra. Agrega los datos adicionales que quieras pedir a los socios (por ejemplo, EPS u objetivo).</p>
+      ) : (
+        <ul className="divide-y divide-line/60">
+          {fields.map((f) => (
+            <li key={f.id} className={`flex items-center justify-between gap-3 py-3 ${f.active ? '' : 'opacity-50'}`}>
+              <div className="flex items-center gap-2 text-sm text-silver">
+                {f.label} <Badge>{FIELD_TYPE_LABEL[f.field_type]}</Badge>
+                {!f.active && <Badge tone="danger">Inactivo</Badge>}
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <Button variant="ghost" className="px-2" aria-label={`Editar ${f.label}`} onClick={() => setEditing(f)}><Icon name="edit" className="h-4 w-4" /></Button>
+                <Button variant="ghost" className="px-2 text-xs" onClick={() => toggle(f)}>{f.active ? 'Desactivar' : 'Activar'}</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing && <FieldDialog field={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
+    </Card>
+  )
+}
+
+function FieldDialog({ field, onClose, onSaved }: { field: CustomField | null; onClose: () => void; onSaved: () => void }) {
+  const [label, setLabel] = useState(field?.label ?? '')
+  const [type, setType] = useState<FieldType>(field?.field_type ?? 'text')
+  const [order, setOrder] = useState(String(field?.sort_order ?? 10))
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    if (label.trim().length < 2) return setError('Escribe el nombre del campo.')
+    setBusy(true)
+    const row = { label: label.trim(), field_type: type, sort_order: Number(order) || 0 }
+    const { error } = field
+      ? await supabase.from('member_custom_fields').update(row).eq('id', field.id)
+      : await supabase.from('member_custom_fields').insert(row)
+    setBusy(false)
+    if (error) return setError(/duplicate key/i.test(error.message) ? 'Ya existe un campo con ese nombre.' : errorMessage(error))
+    onSaved()
+  }
+
+  return (
+    <Modal title={field ? 'Editar campo' : 'Nuevo campo'} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <Field label="Nombre del campo"><Input value={label} onChange={(e) => setLabel(e.target.value)} autoFocus /></Field>
+        <Field label="Tipo" hint={field ? 'Cambiar el tipo no convierte los datos ya guardados.' : undefined}>
+          <Select value={type} onChange={(e) => setType(e.target.value as FieldType)}>
+            {(Object.keys(FIELD_TYPE_LABEL) as FieldType[]).map((t) => <option key={t} value={t}>{FIELD_TYPE_LABEL[t]}</option>)}
+          </Select>
+        </Field>
+        <Field label="Orden"><Input value={order} onChange={(e) => setOrder(e.target.value.replace(/\D/g, ''))} inputMode="numeric" /></Field>
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancelar</Button>

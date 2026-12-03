@@ -12,10 +12,21 @@ import UsersPage from './pages/UsersPage'
 import SettingsPage from './pages/SettingsPage'
 import AccountPage from './pages/AccountPage'
 import InactivePage from './pages/InactivePage'
+import PlansPage from './pages/PlansPage'
+import MembersPage from './pages/MembersPage'
+import MemberPage from './pages/MemberPage'
+import MemberFormPage from './pages/MemberFormPage'
+import { canEditMembers } from './nav'
 
 function Guard({ path, children }: { path: string; children: ReactNode }) {
   const { profile } = useAuth()
   if (!canAccess(path, profile?.role)) return <Navigate to="/" replace />
+  return <>{children}</>
+}
+
+function EditMembersGuard({ children }: { children: ReactNode }) {
+  const { profile } = useAuth()
+  if (!canEditMembers(profile?.role)) return <Navigate to="/socios" replace />
   return <>{children}</>
 }
 
@@ -45,6 +56,11 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
+        <Route path="socios" element={<MembersPage />} />
+        <Route path="socios/nuevo" element={<EditMembersGuard><MemberFormPage /></EditMembersGuard>} />
+        <Route path="socios/:id" element={<MemberPage />} />
+        <Route path="socios/:id/editar" element={<EditMembersGuard><MemberFormPage /></EditMembersGuard>} />
+        <Route path="planes" element={<Guard path="/planes"><PlansPage /></Guard>} />
         <Route path="usuarios" element={<Guard path="/usuarios"><UsersPage /></Guard>} />
         <Route path="configuracion" element={<Guard path="/configuracion"><SettingsPage /></Guard>} />
         <Route path="cuenta" element={<AccountPage />} />
