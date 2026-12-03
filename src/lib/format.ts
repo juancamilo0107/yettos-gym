@@ -1,0 +1,43 @@
+// Formatos colombianos. El dinero llega de la base como texto (numeric) para no perder exactitud.
+
+const money = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+})
+
+/** $60.000 */
+export function formatMoney(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '—'
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return '—'
+  return money.format(n).replace(/\s/g, '')
+}
+
+/** Convierte lo que escribe el usuario ("60.000", "$ 60000") a texto numérico "60000". */
+export function parseMoneyInput(input: string): string | null {
+  const digits = input.replace(/[^\d]/g, '')
+  if (!digits) return null
+  return String(Number(digits))
+}
+
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+/** "2026-12-03" → "3 de diciembre de 2026". Trabaja con la fecha tal cual, sin zona horaria del navegador. */
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  if (!y || !m || !d) return '—'
+  return `${d} de ${MONTHS[m - 1]} de ${y}`
+}
+
+/** Fecha y hora de un timestamp, mostrada en hora de Colombia. */
+export function formatDateTime(ts: string | null | undefined): string {
+  if (!ts) return '—'
+  return new Intl.DateTimeFormat('es-CO', {
+    timeZone: 'America/Bogota',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(ts))
+}
