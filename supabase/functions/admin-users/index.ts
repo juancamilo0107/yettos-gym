@@ -87,30 +87,54 @@ function canManage(callerRole: Role, targetRole: Role) {
   return callerRole === 'owner' || callerRole === 'admin'
 }
 
-async function bootstrapOwner(body: Record<string, unknown>) {
-  const { count, error } = await admin.from('profiles').select('id', { count: 'exact', head: true })
-  if (error) throw new HttpError(500, 'No se pudo verificar los usuarios.')
-  if ((count ?? 0) > 0) throw new HttpError(409, 'El usuario Dueño ya existe.')
-
-  const email = String(body.email ?? '').trim().toLowerCase()
+function cleanEmail(v: unknown): string {
+  const email = String(v ?? '').trim().toLowerCase()
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, 'Correo no válido.')
-  const username = cleanUsername(body.username)
-  const fullName = cleanName(body.full_name)
-  const password = tempPassword()
+  return email
+}
 
-  const { data, error: e } = await admin.auth.admin.createUser({
-    email, password, email_confirm: true, user_metadata: { username },
+// Crea el usuario de Auth y su perfil; si el perfil falla, deshace el usuario.
+async function insertUser(opts: {
+  email: string; password: string; username: string; fullName: string; role: Role; createdBy?: string
+}) {
+  const { data, error } = await admin.auth.admin.createUser({
+    email: opts.email, password: opts.password, email_confirm: true, user_metadata: { username: opts.username },
   })
-  if (e || !data.user) throw new HttpError(400, `No se pudo crear el usuario: ${e?.message}`)
-
+  if (error || !data.user) throw new HttpError(400, `No se pudo crear el usuario: ${error?.message}`)
   const { error: pe } = await admin.from('profiles').insert({
-    id: data.user.id, username, full_name: fullName, role: 'owner', must_change_password: true,
+    id: data.user.id, username: opts.username, full_name: opts.fullName, role: opts.role,
+    must_change_password: true, updated_by: opts.createdBy ?? null,
   })
   if (pe) {
     await admin.auth.admin.deleteUser(data.user.id)
     throw new HttpError(400, `No se pudo crear el perfil: ${pe.message}`)
   }
-  return { username, email, temporary_password: password }
+  return data.user.id
+}
+
+// Solo funciona una vez: crea el Dueño (y, opcionalmente, un primer administrador)
+// cuando todavía no existe ningún usuario. Las contraseñas temporales se devuelven una sola vez.
+async function bootstrapOwner(body: Record<string, unknown>) {
+  const { count, error } = await admin.from('profiles').select('id', { count: 'exact', head: true })
+  if (error) throw new HttpError(500, 'No se pudo verificar los usuarios.')
+  if ((count ?? 0) > 0) throw new HttpError(409, 'El usuario Dueño ya existe.')
+
+  const username = cleanUsername(body.username)
+  const fullName = cleanName(body.full_name)
+  const email = body.email ? cleanEmail(body.email) : `${username}@${STAFF_EMAIL_DOMAIN}`
+  const password = tempPassword()
+  const ownerId = await insertUser({ email, password, username, fullName, role: 'owner' })
+  const result: Record<string, unknown> = { owner: { username, email, temporary_password: password } }
+
+  const a = body.admin as Record<string, unknown> | undefined
+  if (a) {
+    const aUser = cleanUsername(a.username)
+    const aEmail = a.email ? cleanEmail(a.email) : `${aUser}@${STAFF_EMAIL_DOMAIN}`
+    const aPass = tempPassword()
+    await insertUser({ email: aEmail, password: aPass, username: aUser, fullName: cleanName(a.full_name), role: 'admin', createdBy: ownerId })
+    result.admin = { username: aUser, email: aEmail, temporary_password: aPass }
+  }
+  return result
 }
 
 async function createUser(caller: { id: string; role: Role }, body: Record<string, unknown>) {
@@ -123,22 +147,10 @@ async function createUser(caller: { id: string; role: Role }, body: Record<strin
   const { data: existing } = await admin.from('profiles').select('id').eq('username', username).maybeSingle()
   if (existing) throw new HttpError(409, 'Ese nombre de usuario ya existe.')
 
-  const { data, error } = await admin.auth.admin.createUser({
-    email: `${username}@${STAFF_EMAIL_DOMAIN}`,
-    password,
-    email_confirm: true,
-    user_metadata: { username },
-  })
-  if (error || !data.user) throw new HttpError(400, `No se pudo crear el usuario: ${error?.message}`)
-
-  const { error: pe } = await admin.from('profiles').insert({
-    id: data.user.id, username, full_name: fullName, role, must_change_password: true, updated_by: caller.id,
-  })
-  if (pe) {
-    await admin.auth.admin.deleteUser(data.user.id)
-    throw new HttpError(400, `No se pudo crear el perfil: ${pe.message}`)
-  }
-  return { id: data.user.id }
+  // Correo real opcional (permite recuperar la contraseña); si no, correo interno ficticio.
+  const email = body.email ? cleanEmail(body.email) : `${username}@${STAFF_EMAIL_DOMAIN}`
+  const id = await insertUser({ email, password, username, fullName, role, createdBy: caller.id })
+  return { id }
 }
 
 async function updateUser(caller: { id: string; role: Role }, body: Record<string, unknown>) {
