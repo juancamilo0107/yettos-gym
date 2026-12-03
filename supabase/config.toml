@@ -1,0 +1,6 @@
+# Configuración mínima para la CLI de Supabase (npx supabase).
+project_id = "yettos-gym"
+
+[functions.admin-users]
+# La función valida el token por dentro (también acepta la creación inicial del Dueño).
+verify_jwt = false
