@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Alert, Button, Field, Input } from './ui'
+import { Alert, Button, Field, PasswordInput } from './ui'
 import { errorMessage, supabase } from '../lib/supabase'
 
 export function PasswordForm({ onDone }: { onDone: () => void }) {
@@ -29,10 +29,10 @@ export function PasswordForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       <Field label="Nueva contraseña" hint="Mínimo 8 caracteres.">
-        <Input type="password" value={p1} onChange={(e) => setP1(e.target.value)} autoComplete="new-password" />
+        <PasswordInput value={p1} onChange={(e) => setP1(e.target.value)} autoComplete="new-password" />
       </Field>
       <Field label="Repite la contraseña">
-        <Input type="password" value={p2} onChange={(e) => setP2(e.target.value)} autoComplete="new-password" />
+        <PasswordInput value={p2} onChange={(e) => setP2(e.target.value)} autoComplete="new-password" />
       </Field>
       {error && <Alert>{error}</Alert>}
       <Button type="submit" loading={busy}>Guardar contraseña</Button>

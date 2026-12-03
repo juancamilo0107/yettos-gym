@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import { useState, type ButtonHTMLAttributes, type ComponentProps, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { Icon } from './Icon'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'whatsapp'
@@ -73,6 +73,25 @@ const inputCls =
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputCls} min-h-10 ${props.className ?? ''}`} />
+}
+
+/** Campo de contraseña con botón de ojo para mostrar u ocultar lo escrito. */
+export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <div className="relative">
+      <input {...props} type={visible ? 'text' : 'password'} className={`${inputCls} min-h-10 pr-11 ${props.className ?? ''}`} />
+      <button
+        type="button"
+        onClick={() => setVisible(!visible)}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-muted hover:text-silver"
+        aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        title={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+      >
+        <Icon name={visible ? 'eye-off' : 'eye'} className="h-5 w-5" />
+      </button>
+    </div>
+  )
 }
 
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Alert, Button, Field, Input } from '../components/ui'
-import { Brand } from '../components/Logo'
+import { Alert, Button, Field, Input, PasswordInput } from '../components/ui'
+import { FullLogo } from '../components/Logo'
 import { errorMessage, loginEmail, supabase } from '../lib/supabase'
 
 export default function LoginPage() {
@@ -43,8 +43,9 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex justify-center">
-          <Brand />
+        <div className="mb-6">
+          <FullLogo width={200} />
+          <p className="mt-2 text-center text-xs tracking-[0.3em] text-muted uppercase">Salud y Vida</p>
         </div>
         <form onSubmit={submit} className="space-y-4 rounded-2xl border border-line bg-card p-6" noValidate>
           <h1 className="font-display text-2xl font-bold tracking-wide text-silver uppercase">Iniciar sesión</h1>
@@ -52,7 +53,7 @@ export default function LoginPage() {
             <Input value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="tu usuario o correo" autoFocus />
           </Field>
           <Field label="Contraseña">
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
           </Field>
           {error && <Alert>{error}</Alert>}
           {info && <Alert kind="success">{info}</Alert>}

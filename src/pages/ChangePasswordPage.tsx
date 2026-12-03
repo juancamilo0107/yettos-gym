@@ -1,5 +1,5 @@
 import { useAuth } from '../auth/AuthProvider'
-import { Brand } from '../components/Logo'
+import { FullLogo } from '../components/Logo'
 import { PasswordForm } from '../components/PasswordForm'
 
 export default function ChangePasswordPage({ forced = false }: { forced?: boolean }) {
@@ -7,8 +7,8 @@ export default function ChangePasswordPage({ forced = false }: { forced?: boolea
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex justify-center">
-          <Brand />
+        <div className="mb-6">
+          <FullLogo width={160} />
         </div>
         <div className="space-y-4 rounded-2xl border border-line bg-card p-6">
           <h1 className="font-display text-2xl font-bold tracking-wide text-silver uppercase">Crea tu contraseña</h1>

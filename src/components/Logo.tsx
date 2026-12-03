@@ -1,36 +1,28 @@
-import { useState } from 'react'
+const base = import.meta.env.BASE_URL
 
-// Muestra public/logo.png si existe; si no, un espacio reservado con las iniciales.
+// Emblema (sin texto) para el menú. El fondo negro de la imagen se funde con el tema oscuro.
 export function Logo({ size = 40 }: { size?: number }) {
-  const [failed, setFailed] = useState(false)
-  if (!failed) {
-    return (
-      <img
-        src={`${import.meta.env.BASE_URL}logo.png`}
-        alt="Yettos Gym"
-        width={size}
-        height={size}
-        className="shrink-0 rounded-lg object-contain"
-        style={{ width: size, height: size }}
-        onError={() => setFailed(true)}
-      />
-    )
-  }
   return (
-    <div
-      className="flex shrink-0 items-center justify-center rounded-lg border border-line bg-card-2 font-display font-bold text-accent"
-      style={{ width: size, height: size, fontSize: size * 0.45 }}
-      aria-label="Yettos Gym"
-    >
-      YG
-    </div>
+    <img
+      src={`${base}logo.png`}
+      alt="Yettos Gym"
+      width={size}
+      height={size}
+      className="shrink-0 object-contain mix-blend-lighten"
+      style={{ width: size, height: size }}
+    />
   )
+}
+
+// Logo completo (emblema y nombre) para la pantalla de inicio de sesión.
+export function FullLogo({ width = 220 }: { width?: number }) {
+  return <img src={`${base}logo-completo.png`} alt="Yettos Gym" width={width} className="mx-auto h-auto mix-blend-lighten" style={{ width }} />
 }
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      <Logo size={compact ? 34 : 40} />
+      <Logo size={compact ? 36 : 44} />
       <div className="leading-none">
         <div className="font-display text-xl font-bold tracking-wide text-silver uppercase">Yettos Gym</div>
         {!compact && <div className="mt-1 text-xs tracking-wider text-muted uppercase">Salud y Vida</div>}
