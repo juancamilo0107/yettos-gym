@@ -4,10 +4,11 @@ import { useAuth } from '../auth/AuthProvider'
 import { Alert, Button, Card, Input, PageHeader, Spinner } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { errorMessage, supabase } from '../lib/supabase'
-import { normalizeSearch } from '../lib/format'
+import { formatDate, formatMoney, normalizeSearch } from '../lib/format'
 import { ageOn, useToday } from '../lib/today'
 import { canEditMembers } from '../nav'
-import type { Member } from '../lib/types'
+import type { MemberSummary } from '../lib/types'
+import { MemberStatusBadge } from '../components/MemberStatus'
 
 const LIMIT = 50
 
@@ -16,15 +17,17 @@ export default function MembersPage() {
   const navigate = useNavigate()
   const today = useToday()
   const [query, setQuery] = useState('')
-  const [members, setMembers] = useState<Member[] | null>(null)
+  const [members, setMembers] = useState<MemberSummary[] | null>(null)
+  const [balances, setBalances] = useState<Record<string, number>>({})
+  const frontDesk = canEditMembers(profile?.role)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let cancelled = false
     const t = setTimeout(async () => {
       let q = supabase
-        .from('members')
-        .select('id, first_names, last_names, doc_type, doc_number, phone, birth_date, guardian_name')
+        .from('member_summary')
+        .select('*')
         .order('first_names')
         .order('last_names')
         .limit(LIMIT)
@@ -34,23 +37,27 @@ export default function MembersPage() {
       }
       const { data, error } = await q
       if (cancelled) return
-      if (error) setError(errorMessage(error))
-      else {
-        setError('')
-        setMembers(data as Member[])
+      if (error) return setError(errorMessage(error))
+      setError('')
+      const list = data as MemberSummary[]
+      setMembers(list)
+      // El saldo solo lo ve quien maneja dinero (no el Entrenador).
+      if (frontDesk && list.length) {
+        const { data: b } = await supabase.from('member_balances').select('member_id, balance').in('member_id', list.map((m) => m.id))
+        if (!cancelled) setBalances(Object.fromEntries(((b as { member_id: string; balance: string }[]) ?? []).map((x) => [x.member_id, Number(x.balance)])))
       }
     }, 250)
     return () => {
       cancelled = true
       clearTimeout(t)
     }
-  }, [query])
+  }, [query, frontDesk])
 
   return (
     <>
       <PageHeader
         title="Socios"
-        actions={canEditMembers(profile?.role) && (
+        actions={frontDesk && (
           <Button onClick={() => navigate('/socios/nuevo')}><Icon name="plus" className="h-4 w-4" /> Nuevo socio</Button>
         )}
       />
@@ -88,7 +95,14 @@ export default function MembersPage() {
                         {age !== null && <> · {age} años</>}
                       </div>
                     </div>
-                    {minorNoGuardian && <span className="shrink-0 text-xs text-danger">Menor sin acudiente</span>}
+                    <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+                      <div className="flex items-center gap-2">
+                        {minorNoGuardian && <span className="text-xs text-danger">Menor sin acudiente</span>}
+                        <MemberStatusBadge status={m.status} />
+                      </div>
+                      {m.due_date && <span className={`text-xs ${m.status === 'expired' ? 'text-danger' : 'text-muted'}`}>{m.status === 'expired' ? 'Venció' : 'Vence'} {formatDate(m.due_date)}</span>}
+                      {balances[m.id] > 0 && <span className="text-xs font-semibold text-danger">Saldo {formatMoney(balances[m.id])}</span>}
+                    </div>
                   </Link>
                 </li>
               )

@@ -1,0 +1,162 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { Alert, Button, Spinner } from '../components/ui'
+import { Icon } from '../components/Icon'
+import { FullLogo } from '../components/Logo'
+import { errorMessage, supabase } from '../lib/supabase'
+import { formatDate, formatDateTime, formatMoney } from '../lib/format'
+import type { GymSettings, Member, Membership, Payment, SaleItem, SaleOverview } from '../lib/types'
+
+interface Data {
+  sale: SaleOverview
+  items: SaleItem[]
+  payments: Payment[]
+  memberships: Membership[]
+  member: Member | null
+  gym: GymSettings
+  seller: string
+}
+
+export default function ReceiptPage() {
+  const { id } = useParams()
+  const [data, setData] = useState<Data | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    ;(async () => {
+      const { data: sale, error } = await supabase.from('sale_overview').select('*').eq('id', id!).maybeSingle()
+      if (error) return setError(errorMessage(error))
+      if (!sale) return setError('No se encontró el comprobante.')
+      const s = sale as SaleOverview
+      const [it, pay, ms, mem, gym, seller] = await Promise.all([
+        supabase.from('sale_items').select('*').eq('sale_id', s.id),
+        supabase.from('payments').select('*').eq('sale_id', s.id).eq('status', 'active').order('paid_at'),
+        supabase.from('memberships').select('*').eq('sale_id', s.id).order('start_date'),
+        s.member_id ? supabase.from('members').select('*').eq('id', s.member_id).single() : Promise.resolve({ data: null }),
+        supabase.from('gym_settings').select('*').eq('id', 1).single(),
+        supabase.from('profiles').select('full_name').eq('id', s.sold_by).single(),
+      ])
+      setData({
+        sale: s,
+        items: (it.data as SaleItem[]) ?? [],
+        payments: (pay.data as Payment[]) ?? [],
+        memberships: (ms.data as Membership[]) ?? [],
+        member: (mem.data as Member) ?? null,
+        gym: gym.data as GymSettings,
+        seller: (seller.data as { full_name: string } | null)?.full_name ?? '—',
+      })
+    })()
+  }, [id])
+
+  if (error) return <Alert>{error}</Alert>
+  if (!data) return <Spinner />
+
+  const { sale, items, payments, memberships, member, gym, seller } = data
+  const voided = sale.status === 'voided'
+  const active = memberships.filter((m) => m.status === 'active' && !m.is_day_pass)
+  const period = active.length ? `${formatDate(active[0].start_date)} al ${formatDate(active[active.length - 1].due_date)}` : null
+  const nextPay = active.length ? active[active.length - 1].due_date : null
+
+  const text = [
+    `*${gym.name}* · ${gym.slogan}`,
+    `Comprobante interno #${sale.receipt_no} (no es factura)`,
+    `Fecha: ${formatDateTime(sale.created_at)}`,
+    member ? `Socio: ${member.first_names} ${member.last_names} · ${member.doc_type} ${member.doc_number}` : '',
+    '',
+    ...items.map((i) => `${i.description}${i.quantity > 1 ? ` × ${i.quantity}` : ''}: ${formatMoney(i.line_total)}`),
+    Number(sale.discount) > 0 ? `Descuento: -${formatMoney(sale.discount)}` : '',
+    `Total: ${formatMoney(sale.total)}`,
+    ...payments.map((p) => `Pago ${formatDate(p.paid_date)} (${p.method_name}): ${formatMoney(p.amount)}`),
+    `Saldo pendiente: ${formatMoney(sale.balance)}`,
+    period ? `Periodo: ${period}` : '',
+    nextPay ? `Próximo pago: ${formatDate(nextPay)}` : '',
+    `Atendió: ${seller}`,
+    voided ? `ANULADO: ${sale.void_reason}` : '',
+  ].filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== '')).join('\n')
+
+  const waLink = member ? `https://wa.me/57${member.phone}?text=${encodeURIComponent(text)}` : null
+
+  return (
+    <>
+      <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3">
+        {member ? (
+          <Link to={`/socios/${member.id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-silver">
+            <Icon name="back" className="h-4 w-4" /> Volver a la ficha
+          </Link>
+        ) : <span />}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
+          {waLink && <a href={waLink} target="_blank" rel="noreferrer"><Button variant="whatsapp">Enviar por WhatsApp</Button></a>}
+        </div>
+      </div>
+
+      <article className="mx-auto max-w-md rounded-xl border border-line bg-card p-6 text-sm print:max-w-none print:border-0 print:bg-white print:p-0 print:text-black">
+        <header className="text-center">
+          <div className="print:hidden"><FullLogo width={120} /></div>
+          <div className="mt-2 font-display text-2xl font-bold tracking-wide uppercase">{gym.name}</div>
+          <div className="text-xs tracking-widest text-muted uppercase print:text-black">{gym.slogan}</div>
+          <div className="mt-2 text-xs text-muted print:text-black">{gym.address}{gym.city ? `, ${gym.city}` : ''}</div>
+          <div className="text-xs text-muted print:text-black">Tel. y WhatsApp {gym.phone}</div>
+        </header>
+
+        <div className="my-4 border-t border-dashed border-line print:border-black" />
+
+        <div className="flex justify-between">
+          <span className="font-semibold">Comprobante interno #{sale.receipt_no}</span>
+          <span className="text-muted print:text-black">{formatDateTime(sale.created_at)}</span>
+        </div>
+        <p className="text-xs text-muted print:text-black">No es factura electrónica.</p>
+        {voided && <p className="mt-2 font-semibold text-danger">ANULADO: {sale.void_reason}</p>}
+
+        {member && (
+          <div className="mt-3">
+            <div className="text-silver print:text-black">{member.first_names} {member.last_names}</div>
+            <div className="text-xs text-muted print:text-black">{member.doc_type} {member.doc_number} · {member.phone}</div>
+          </div>
+        )}
+
+        <div className="my-4 border-t border-dashed border-line print:border-black" />
+
+        <table className="w-full">
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.id}>
+                <td className="py-1 pr-2">{i.description}{i.quantity > 1 && ` × ${i.quantity}`}</td>
+                <td className="py-1 text-right whitespace-nowrap">{formatMoney(i.line_total)}</td>
+              </tr>
+            ))}
+            {Number(sale.discount) > 0 && (
+              <tr><td className="py-1 text-muted print:text-black">Descuento</td><td className="py-1 text-right">-{formatMoney(sale.discount)}</td></tr>
+            )}
+            <tr className="border-t border-line print:border-black">
+              <td className="pt-2 font-semibold">Total</td>
+              <td className="pt-2 text-right font-display text-xl font-bold">{formatMoney(sale.total)}</td>
+            </tr>
+            {payments.map((p) => (
+              <tr key={p.id}>
+                <td className="py-1 text-muted print:text-black">Pago {formatDate(p.paid_date)} · {p.method_name}</td>
+                <td className="py-1 text-right text-income print:text-black">{formatMoney(p.amount)}</td>
+              </tr>
+            ))}
+            <tr>
+              <td className="pt-1 font-semibold">Saldo pendiente</td>
+              <td className={`pt-1 text-right font-semibold ${Number(sale.balance) > 0 ? 'text-danger' : ''} print:text-black`}>{formatMoney(sale.balance)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        {(period || memberships.some((m) => m.is_day_pass)) && (
+          <>
+            <div className="my-4 border-t border-dashed border-line print:border-black" />
+            {period && <p>Periodo: {period}</p>}
+            {nextPay && <p className="font-semibold">Próximo pago: {formatDate(nextPay)}</p>}
+            {memberships.some((m) => m.is_day_pass) && <p>Rutina del día: {formatDate(memberships.find((m) => m.is_day_pass)!.start_date)}</p>}
+          </>
+        )}
+
+        <div className="my-4 border-t border-dashed border-line print:border-black" />
+        <p className="text-xs text-muted print:text-black">Atendió: {seller}</p>
+      </article>
+    </>
+  )
+}

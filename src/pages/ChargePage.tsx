@@ -1,0 +1,262 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { useAuth } from '../auth/AuthProvider'
+import { Alert, Button, Card, Field, Input, PageHeader, Select, Spinner } from '../components/ui'
+import { Icon } from '../components/Icon'
+import { MemberStatusBadge } from '../components/MemberStatus'
+import { errorMessage, newIdempotencyKey, supabase } from '../lib/supabase'
+import { formatDate, formatMoney, parseMoneyInput, planDuration } from '../lib/format'
+import { isManager } from '../nav'
+import type { MemberSummary, PaymentMethod, Plan } from '../lib/types'
+
+interface PayRow {
+  methodId: string
+  amount: string // texto numérico sin formato, ej. "60000"
+}
+
+export default function ChargePage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { profile } = useAuth()
+  const canDiscount = isManager(profile?.role)
+
+  const [member, setMember] = useState<MemberSummary | null>(null)
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [methods, setMethods] = useState<PaymentMethod[]>([])
+  const [loadError, setLoadError] = useState('')
+
+  const [planId, setPlanId] = useState('')
+  const [qty, setQty] = useState(1)
+  const [discount, setDiscount] = useState('')
+  const [rows, setRows] = useState<PayRow[]>([])
+  const [amountTouched, setAmountTouched] = useState(false)
+  const [preview, setPreview] = useState<{ start_date: string; due_date: string } | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  // Una clave por formulario: si se envía dos veces (doble clic, internet lento), no se cobra doble.
+  const key = useRef(newIdempotencyKey())
+
+  useEffect(() => {
+    Promise.all([
+      supabase.from('member_summary').select('*').eq('id', id!).single(),
+      supabase.from('plans').select('*').eq('active', true).order('sort_order').order('name'),
+      supabase.from('payment_methods').select('*').eq('active', true).order('sort_order').order('name'),
+    ]).then(([m, p, pm]) => {
+      const err = m.error || p.error || pm.error
+      if (err) return setLoadError(errorMessage(err))
+      setMember(m.data as MemberSummary)
+      setPlans(p.data as Plan[])
+      const ms = pm.data as PaymentMethod[]
+      setMethods(ms)
+      const cash = ms.find((x) => x.is_cash) ?? ms[0]
+      if (cash) setRows([{ methodId: cash.id, amount: '' }])
+    })
+  }, [id])
+
+  const plan = plans.find((p) => p.id === planId) ?? null
+  const quantity = plan?.is_day_pass ? 1 : qty
+  const subtotal = plan ? Number(plan.price) * quantity : 0
+  const discountValue = Number(parseMoneyInput(discount) ?? 0)
+  const total = Math.max(subtotal - discountValue, 0)
+  const paid = rows.reduce((s, r) => s + Number(r.amount || 0), 0)
+  const balance = total - paid
+
+  // Mientras no se toque el valor, el pago por defecto es el total (pago completo).
+  useEffect(() => {
+    if (!amountTouched && rows.length === 1) {
+      setRows((rs) => [{ ...rs[0], amount: total > 0 ? String(total) : '' }])
+    }
+  }, [total, amountTouched, rows.length])
+
+  useEffect(() => {
+    setPreview(null)
+    if (!planId || !id) return
+    let cancelled = false
+    supabase.rpc('preview_membership', { p_member_id: id, p_plan_id: planId, p_quantity: quantity }).then(({ data }) => {
+      if (!cancelled && Array.isArray(data) && data[0]) setPreview(data[0])
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [planId, quantity, id])
+
+  const groups = useMemo(() => {
+    return {
+      memberships: plans.filter((p) => !p.is_day_pass),
+      dayPasses: plans.filter((p) => p.is_day_pass),
+    }
+  }, [plans])
+
+  if (loadError) return <Alert>{loadError}</Alert>
+  if (!member) return <Spinner />
+
+  function setRow(i: number, patch: Partial<PayRow>) {
+    setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (busy) return
+    setError('')
+    if (!plan) return setError('Escoge un plan.')
+    if (discountValue > subtotal) return setError('El descuento no puede ser mayor que el valor.')
+    const payments = rows
+      .filter((r) => Number(r.amount) > 0)
+      .map((r) => ({ payment_method_id: r.methodId, amount: Number(r.amount) }))
+    if (paid > total) return setError('Lo pagado no puede ser mayor que el total.')
+    setBusy(true)
+    const { data, error } = await supabase.rpc('create_sale', {
+      p_member_id: id,
+      p_items: [{ plan_id: plan.id, quantity }],
+      p_discount: discountValue,
+      p_payments: payments,
+      p_idempotency_key: key.current,
+      p_notes: '',
+    })
+    if (error) {
+      setBusy(false)
+      return setError(errorMessage(error))
+    }
+    navigate(`/ventas/${data}`, { replace: true })
+  }
+
+  const renewalNote =
+    member.status === 'active' ? 'Renovación anticipada: arranca cuando vence la membresía actual.'
+      : member.status === 'expired' ? 'Renovación: arranca hoy (no se cobran los días sin venir).'
+        : null
+
+  return (
+    <>
+      <Link to={`/socios/${id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-silver">
+        <Icon name="back" className="h-4 w-4" /> Volver a la ficha
+      </Link>
+      <PageHeader title="Cobrar" subtitle={`${member.first_names} ${member.last_names} · ${member.doc_type} ${member.doc_number}`} />
+
+      <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[1fr_22rem]" noValidate>
+        <div className="space-y-5">
+          <Card title="Plan">
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted">
+              Estado actual: <MemberStatusBadge status={member.status} />
+              {member.due_date && <span>· vence {formatDate(member.due_date)}</span>}
+            </div>
+            {[['Membresías', groups.memberships], ['Rutina del día', groups.dayPasses]].map(([label, list]) => (
+              (list as Plan[]).length > 0 && (
+                <div key={label as string} className="mb-4 last:mb-0">
+                  <div className="mb-2 text-xs tracking-wider text-muted uppercase">{label as string}</div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(list as Plan[]).map((p) => (
+                      <button
+                        type="button"
+                        key={p.id}
+                        onClick={() => setPlanId(p.id)}
+                        className={`flex min-h-16 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition ${
+                          planId === p.id ? 'border-accent bg-accent/10' : 'border-line bg-bg hover:border-muted'
+                        }`}
+                        aria-pressed={planId === p.id}
+                      >
+                        <span>
+                          <span className="block text-sm font-medium text-silver">{p.name}</span>
+                          <span className="text-xs text-muted">{planDuration(p.duration_unit, p.duration_qty)}</span>
+                        </span>
+                        <span className="font-display text-xl font-semibold text-silver">{formatMoney(p.price)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )
+            ))}
+            {plan && !plan.is_day_pass && (
+              <div className="mt-4 max-w-xs">
+                <Field label="Periodos por adelantado" hint="Se crean membresías seguidas.">
+                  <Select value={qty} onChange={(e) => setQty(Number(e.target.value))}>
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                  </Select>
+                </Field>
+              </div>
+            )}
+            {preview && (
+              <div className="mt-4 rounded-lg border border-line bg-bg p-3 text-sm">
+                <div className="text-silver">
+                  Desde <strong>{formatDate(preview.start_date)}</strong> · Vuelve a pagar el <strong>{formatDate(preview.due_date)}</strong>
+                </div>
+                {plan?.is_day_pass ? <div className="mt-1 text-xs text-muted">Vale solo por hoy.</div> : renewalNote && <div className="mt-1 text-xs text-muted">{renewalNote}</div>}
+              </div>
+            )}
+          </Card>
+
+          <Card title="Pago" actions={rows.length < methods.length && (
+            <Button type="button" variant="secondary" onClick={() => { setAmountTouched(true); setRows([...rows, { methodId: methods.find((m) => !rows.some((r) => r.methodId === m.id))?.id ?? methods[0].id, amount: '' }]) }}>
+              <Icon name="plus" className="h-4 w-4" /> Otro método
+            </Button>
+          )}>
+            <div className="space-y-3">
+              {rows.map((r, i) => (
+                <div key={i} className="flex items-end gap-2">
+                  <div className="grid flex-1 gap-2 sm:grid-cols-2">
+                    <Field label={i === 0 ? 'Método' : ''}>
+                      <Select value={r.methodId} onChange={(e) => setRow(i, { methodId: e.target.value })} aria-label="Método de pago">
+                        {methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                      </Select>
+                    </Field>
+                    <Field label={i === 0 ? 'Valor recibido' : ''}>
+                      <Input
+                        inputMode="numeric"
+                        aria-label="Valor"
+                        value={r.amount ? formatMoney(r.amount) : ''}
+                        placeholder="$0"
+                        onChange={(e) => { setAmountTouched(true); setRow(i, { amount: parseMoneyInput(e.target.value) ?? '' }) }}
+                      />
+                    </Field>
+                  </div>
+                  {rows.length > 1 && (
+                    <Button type="button" variant="ghost" className="px-2" aria-label="Quitar pago" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+                      <Icon name="trash" className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+              <p className="text-xs text-muted">Si paga solo una parte, el resto queda como saldo pendiente. Puede entrenar con saldo.</p>
+            </div>
+          </Card>
+        </div>
+
+        <div className="lg:sticky lg:top-6 lg:self-start">
+          <Card title="Resumen">
+            <dl className="space-y-2 text-sm">
+              <Row label="Valor">{formatMoney(subtotal)}</Row>
+              {canDiscount ? (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted">Descuento</dt>
+                  <dd className="w-32">
+                    <Input inputMode="numeric" value={discount} placeholder="$0" className="text-right" onChange={(e) => { const v = parseMoneyInput(e.target.value); setDiscount(v ? formatMoney(v) : '') }} aria-label="Descuento" />
+                  </dd>
+                </div>
+              ) : (
+                <p className="text-xs text-muted">Los descuentos necesitan autorización del Dueño.</p>
+              )}
+              <div className="border-t border-line pt-2">
+                <Row label="Total"><span className="font-display text-2xl font-bold text-silver">{formatMoney(total)}</span></Row>
+              </div>
+              <Row label="Pagado"><span className="text-income">{formatMoney(paid)}</span></Row>
+              <Row label="Saldo"><span className={balance > 0 ? 'font-semibold text-danger' : balance < 0 ? 'text-danger' : 'text-silver'}>{formatMoney(balance)}</span></Row>
+            </dl>
+            {balance < 0 && <div className="mt-3"><Alert>Lo pagado supera el total.</Alert></div>}
+            {error && <div className="mt-3"><Alert>{error}</Alert></div>}
+            <Button type="submit" loading={busy} disabled={!plan || balance < 0} className="mt-4 w-full min-h-12 text-base">
+              {busy ? 'Cobrando…' : `Cobrar ${formatMoney(total)}`}
+            </Button>
+          </Card>
+        </div>
+      </form>
+    </>
+  )
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-muted">{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}

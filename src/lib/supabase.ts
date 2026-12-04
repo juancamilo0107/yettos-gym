@@ -45,3 +45,8 @@ export async function callAdminUsers<T = unknown>(body: Record<string, unknown>)
   }
   return data as T
 }
+
+/** Clave única para cada formulario de cobro: si se envía dos veces, la base de datos no cobra doble. */
+export function newIdempotencyKey(): string {
+  return crypto.randomUUID()
+}

@@ -103,3 +103,75 @@ export interface Member {
   created_at: string
   updated_at: string
 }
+
+export type MemberStatus = 'active' | 'expired' | 'day_pass' | 'none'
+
+export interface MemberSummary {
+  id: string
+  first_names: string
+  last_names: string
+  doc_type: DocType
+  doc_number: string
+  phone: string
+  birth_date: string
+  guardian_name: string
+  current_plan: string | null
+  due_date: string | null
+  last_plan: string | null
+  day_pass_today: boolean
+  status: MemberStatus
+}
+
+export interface SaleOverview {
+  id: string
+  receipt_no: number
+  member_id: string | null
+  sold_by: string
+  sale_date: string
+  created_at: string
+  subtotal: string
+  discount: string
+  total: string
+  notes: string
+  status: 'active' | 'voided'
+  void_reason: string | null
+  voided_by: string | null
+  voided_at: string | null
+  paid: string
+  balance: string
+}
+
+export interface SaleItem {
+  id: string
+  sale_id: string
+  description: string
+  unit_price: string
+  quantity: number
+  line_total: string
+  duration_unit: 'months' | 'days' | null
+  duration_qty: number | null
+  is_day_pass: boolean
+}
+
+export interface Payment {
+  id: string
+  sale_id: string
+  method_name: string
+  is_cash: boolean
+  amount: string
+  paid_at: string
+  paid_date: string
+  received_by: string
+  status: 'active' | 'voided'
+  void_reason: string | null
+}
+
+export interface Membership {
+  id: string
+  sale_id: string
+  plan_name: string
+  is_day_pass: boolean
+  start_date: string
+  due_date: string
+  status: 'active' | 'voided'
+}

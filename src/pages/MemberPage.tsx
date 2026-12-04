@@ -1,13 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider'
 import { Alert, Badge, Button, Card, PageHeader, Spinner } from '../components/ui'
+import { MemberStatusBadge } from '../components/MemberStatus'
+import { AddPaymentDialog, VoidSaleDialog } from '../components/SaleDialogs'
 import { Icon } from '../components/Icon'
 import { errorMessage, supabase } from '../lib/supabase'
-import { formatDate, formatDateTime } from '../lib/format'
+import { formatDate, formatDateTime, formatMoney } from '../lib/format'
 import { ageOn, useToday } from '../lib/today'
-import { canEditMembers } from '../nav'
-import { DOC_TYPES, type CustomField, type Member } from '../lib/types'
+import { canEditMembers, isManager } from '../nav'
+import { DOC_TYPES, type CustomField, type Member, type MemberSummary, type Membership, type Payment, type SaleItem, type SaleOverview } from '../lib/types'
 
 export default function MemberPage() {
   const { id } = useParams()
@@ -16,7 +18,39 @@ export default function MemberPage() {
   const today = useToday()
   const [member, setMember] = useState<Member | null>(null)
   const [fields, setFields] = useState<CustomField[]>([])
+  const [summary, setSummary] = useState<MemberSummary | null>(null)
+  const [memberships, setMemberships] = useState<Membership[]>([])
+  const [sales, setSales] = useState<SaleOverview[]>([])
+  const [items, setItems] = useState<SaleItem[]>([])
+  const [payments, setPayments] = useState<Payment[]>([])
+  const [names, setNames] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
+  const [dialog, setDialog] = useState<{ kind: 'pay' | 'void'; sale: SaleOverview } | null>(null)
+  const frontDesk = canEditMembers(profile?.role)
+
+  const loadMoney = useCallback(async () => {
+    const [ms, sm] = await Promise.all([
+      supabase.from('memberships').select('*').eq('member_id', id!).order('start_date', { ascending: false }),
+      supabase.from('member_summary').select('*').eq('id', id!).maybeSingle(),
+    ])
+    setMemberships((ms.data as Membership[]) ?? [])
+    setSummary((sm.data as MemberSummary) ?? null)
+    if (!frontDesk) return
+    const { data: ss } = await supabase.from('sale_overview').select('*').eq('member_id', id!).order('created_at', { ascending: false })
+    const list = (ss as SaleOverview[]) ?? []
+    setSales(list)
+    const ids = list.map((s) => s.id)
+    if (ids.length) {
+      const [it, pay] = await Promise.all([
+        supabase.from('sale_items').select('*').in('sale_id', ids),
+        supabase.from('payments').select('*').in('sale_id', ids).order('paid_at'),
+      ])
+      setItems((it.data as SaleItem[]) ?? [])
+      setPayments((pay.data as Payment[]) ?? [])
+    }
+    const { data: ps } = await supabase.from('profiles').select('id, full_name')
+    setNames(Object.fromEntries(((ps as { id: string; full_name: string }[]) ?? []).map((p) => [p.id, p.full_name])))
+  }, [id, frontDesk])
 
   useEffect(() => {
     supabase.from('members').select('*').eq('id', id!).maybeSingle().then(({ data, error }) => {
@@ -26,7 +60,8 @@ export default function MemberPage() {
     })
     supabase.from('member_custom_fields').select('*').order('sort_order').order('label')
       .then(({ data }) => setFields((data as CustomField[]) ?? []))
-  }, [id])
+    loadMoney()
+  }, [id, loadMoney])
 
   if (error) return <Alert>{error}</Alert>
   if (!member) return <Spinner />
@@ -34,6 +69,7 @@ export default function MemberPage() {
   const age = today ? ageOn(member.birth_date, today) : null
   const isMinor = age !== null && age < 18
   const docLabel = DOC_TYPES.find((d) => d.value === member.doc_type)?.label ?? member.doc_type
+  const balance = sales.reduce((sum, s) => sum + (s.status === 'active' ? Number(s.balance) : 0), 0)
   const extras = fields.filter((f) => member.extra?.[f.id] !== undefined && member.extra?.[f.id] !== null && member.extra?.[f.id] !== '')
 
   return (
@@ -58,8 +94,25 @@ export default function MemberPage() {
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Membresía" className="lg:col-span-1">
           <div className="space-y-3">
-            <Badge>Sin membresía</Badge>
-            <p className="text-sm text-muted">El estado, la fecha de vencimiento y el historial de cobros aparecerán aquí cuando se habilite el módulo de cobros.</p>
+            {summary ? <MemberStatusBadge status={summary.status} /> : <Badge>…</Badge>}
+            {summary?.current_plan && <div className="text-sm text-silver">{summary.current_plan}</div>}
+            {summary?.due_date && (
+              <div>
+                <div className="text-xs tracking-wide text-muted uppercase">{summary.status === 'expired' ? 'Venció el' : 'Vuelve a pagar el'}</div>
+                <div className={`font-display text-2xl font-semibold ${summary.status === 'expired' ? 'text-danger' : 'text-silver'}`}>{formatDate(summary.due_date)}</div>
+              </div>
+            )}
+            {frontDesk && balance > 0 && (
+              <div>
+                <div className="text-xs tracking-wide text-muted uppercase">Saldo pendiente</div>
+                <div className="font-display text-2xl font-bold text-danger">{formatMoney(balance)}</div>
+              </div>
+            )}
+            {frontDesk && (
+              <Button className="w-full min-h-12" onClick={() => navigate(`/socios/${member.id}/cobrar`)}>
+                {summary?.status === 'none' ? 'Cobrar' : 'Renovar / cobrar'}
+              </Button>
+            )}
           </div>
         </Card>
 
@@ -99,6 +152,79 @@ export default function MemberPage() {
           </Card>
         )}
       </div>
+
+      {frontDesk && (
+        <Card title="Cobros" className="mt-5">
+          {sales.length === 0 ? (
+            <p className="text-sm text-muted">Todavía no tiene cobros.</p>
+          ) : (
+            <ul className="divide-y divide-line/60">
+              {sales.map((s) => {
+                const its = items.filter((i) => i.sale_id === s.id)
+                const pays = payments.filter((p) => p.sale_id === s.id)
+                const voided = s.status === 'voided'
+                return (
+                  <li key={s.id} className="py-4 first:pt-0 last:pb-0">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className={voided ? 'opacity-60' : ''}>
+                        <div className="text-sm font-medium text-silver">
+                          {its.map((i) => (i.quantity > 1 ? `${i.description} × ${i.quantity}` : i.description)).join(', ')}
+                          {voided && <span className="ml-2"><Badge tone="danger">Anulada</Badge></span>}
+                        </div>
+                        <div className="text-xs text-muted">
+                          #{s.receipt_no} · {formatDateTime(s.created_at)} · cobró {names[s.sold_by] ?? '—'}
+                        </div>
+                        <div className="mt-1 text-sm">
+                          Total <span className="text-silver">{formatMoney(s.total)}</span>
+                          {Number(s.discount) > 0 && <span className="text-muted"> (descuento {formatMoney(s.discount)})</span>}
+                          {' · '}Pagado <span className="text-income">{formatMoney(s.paid)}</span>
+                          {!voided && Number(s.balance) > 0 && <> · Saldo <span className="font-semibold text-danger">{formatMoney(s.balance)}</span></>}
+                        </div>
+                        {pays.length > 0 && (
+                          <ul className="mt-1 space-y-0.5 text-xs text-muted">
+                            {pays.map((p) => (
+                              <li key={p.id} className={p.status === 'voided' ? 'line-through' : ''}>
+                                {formatDate(p.paid_date)} · {p.method_name} · {formatMoney(p.amount)} · recibió {names[p.received_by] ?? '—'}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {voided && <div className="mt-1 text-xs text-danger">Anulada por {names[s.voided_by ?? ''] ?? '—'}: {s.void_reason}</div>}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {!voided && Number(s.balance) > 0 && <Button variant="secondary" onClick={() => setDialog({ kind: 'pay', sale: s })}>Abonar</Button>}
+                        <Button variant="ghost" onClick={() => navigate(`/ventas/${s.id}`)}>Comprobante</Button>
+                        {!voided && isManager(profile?.role) && <Button variant="danger" onClick={() => setDialog({ kind: 'void', sale: s })}>Anular</Button>}
+                      </div>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      <Card title="Historial de membresías" className="mt-5">
+        {memberships.length === 0 ? (
+          <p className="text-sm text-muted">Sin membresías.</p>
+        ) : (
+          <ul className="divide-y divide-line/60 text-sm">
+            {memberships.map((m) => (
+              <li key={m.id} className={`flex flex-wrap items-center justify-between gap-2 py-2 ${m.status === 'voided' ? 'opacity-50' : ''}`}>
+                <span className="text-silver">{m.plan_name}</span>
+                <span className="text-muted">
+                  {m.is_day_pass ? formatDate(m.start_date) : `${formatDate(m.start_date)} → ${formatDate(m.due_date)}`}
+                  {m.status === 'voided' && <span className="ml-2 text-danger">Anulada</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {dialog?.kind === 'pay' && <AddPaymentDialog sale={dialog.sale} onClose={() => setDialog(null)} onDone={() => { setDialog(null); loadMoney() }} />}
+      {dialog?.kind === 'void' && <VoidSaleDialog sale={dialog.sale} onClose={() => setDialog(null)} onDone={() => { setDialog(null); loadMoney() }} />}
     </>
   )
 }
