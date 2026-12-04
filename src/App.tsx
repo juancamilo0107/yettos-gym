@@ -18,6 +18,7 @@ import MemberPage from './pages/MemberPage'
 import MemberFormPage from './pages/MemberFormPage'
 import ChargePage from './pages/ChargePage'
 import ReceiptPage from './pages/ReceiptPage'
+import DuesPage from './pages/DuesPage'
 import { canEditMembers } from './nav'
 
 function Guard({ path, children }: { path: string; children: ReactNode }) {
@@ -64,6 +65,7 @@ export default function App() {
         <Route path="socios/:id/editar" element={<EditMembersGuard><MemberFormPage /></EditMembersGuard>} />
         <Route path="socios/:id/cobrar" element={<EditMembersGuard><ChargePage /></EditMembersGuard>} />
         <Route path="ventas/:id" element={<EditMembersGuard><ReceiptPage /></EditMembersGuard>} />
+        <Route path="vencimientos" element={<DuesPage />} />
         <Route path="planes" element={<Guard path="/planes"><PlansPage /></Guard>} />
         <Route path="usuarios" element={<Guard path="/usuarios"><UsersPage /></Guard>} />
         <Route path="configuracion" element={<Guard path="/configuracion"><SettingsPage /></Guard>} />

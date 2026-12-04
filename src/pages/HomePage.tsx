@@ -1,17 +1,131 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider'
-import { Card, PageHeader } from '../components/ui'
+import { Alert, Card, PageHeader, Spinner } from '../components/ui'
+import { DueList } from '../components/DueList'
+import { errorMessage, supabase } from '../lib/supabase'
+import { formatMoney } from '../lib/format'
+import { canEditMembers } from '../nav'
+import type { MemberSummary } from '../lib/types'
+
+interface Stats {
+  today: string
+  active_members: number
+  due_today: number
+  due_soon: number
+  due_soon_days: number
+  expired: number
+  active_goal: number | null
+  income_month?: number
+  sales_month?: number
+  pending_balance?: number
+  members_with_balance?: number
+  income_goal?: number | null
+}
+
+function addDays(iso: string, n: number) {
+  const d = new Date(iso + 'T00:00:00Z')
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
 export default function HomePage() {
   const { profile } = useAuth()
+  const frontDesk = canEditMembers(profile?.role)
+  const [stats, setStats] = useState<Stats | null>(null)
+  const [upcoming, setUpcoming] = useState<MemberSummary[] | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    ;(async () => {
+      const { data, error } = await supabase.rpc('dashboard_stats')
+      if (error) return setError(errorMessage(error))
+      const s = data as Stats
+      setStats(s)
+      const { data: m, error: e2 } = await supabase
+        .from('member_summary')
+        .select('*')
+        .gte('due_date', s.today)
+        .lte('due_date', addDays(s.today, Math.max(s.due_soon_days, 7)))
+        .order('due_date')
+        .limit(30)
+      if (e2) return setError(errorMessage(e2))
+      setUpcoming(m as MemberSummary[])
+    })()
+  }, [])
+
   const first = profile?.full_name.split(' ')[0] ?? ''
+  if (error) return <Alert>{error}</Alert>
+  if (!stats) return <Spinner />
+  const month = MONTHS[Number(stats.today.slice(5, 7)) - 1]
+
   return (
     <>
       <PageHeader title={`Hola, ${first}`} subtitle="Yettos Gym · Salud y Vida" />
-      <Card>
-        <p className="text-sm text-muted">
-          El tablero con socios activos, vencimientos e ingresos aparecerá aquí cuando se habiliten los módulos de socios y cobros.
-        </p>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Socios activos" value={stats.active_members} to="/socios" goal={stats.active_goal} />
+        <Stat label="Vencen hoy" value={stats.due_today} to="/vencimientos" tone={stats.due_today > 0 ? 'accent' : undefined} />
+        <Stat label={`Próximos ${stats.due_soon_days} días`} value={stats.due_soon} to="/vencimientos" />
+        <Stat label="Vencidos" value={stats.expired} to="/vencimientos" tone={stats.expired > 0 ? 'danger' : undefined} />
+      </div>
+
+      {frontDesk && stats.income_month !== undefined && (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Stat
+            label={`Ingresos de ${month}`}
+            value={formatMoney(stats.income_month)}
+            tone="income"
+            goal={stats.income_goal ? Number(stats.income_goal) : null}
+            current={Number(stats.income_month)}
+            goalText={stats.income_goal ? `Meta ${formatMoney(stats.income_goal)}` : undefined}
+            note={`${stats.sales_month ?? 0} cobros este mes`}
+          />
+          <Stat
+            label="Saldos pendientes"
+            value={formatMoney(stats.pending_balance ?? 0)}
+            tone={Number(stats.pending_balance) > 0 ? 'danger' : undefined}
+            note={`${stats.members_with_balance ?? 0} socios deben`}
+          />
+        </div>
+      )}
+
+      <Card title="Próximos vencimientos" className="mt-5" actions={<Link to="/vencimientos" className="text-sm text-accent hover:underline">Ver todos</Link>}>
+        {upcoming ? <DueList members={upcoming} today={stats.today} emptyText="Nadie vence en los próximos días." /> : <Spinner />}
       </Card>
     </>
   )
+}
+
+function Stat({ label, value, to, tone, goal, current, goalText, note }: {
+  label: string
+  value: ReactNode
+  to?: string
+  tone?: 'accent' | 'danger' | 'income'
+  goal?: number | null
+  current?: number
+  goalText?: string
+  note?: string
+}) {
+  const color = tone === 'accent' ? 'text-accent' : tone === 'danger' ? 'text-danger' : tone === 'income' ? 'text-income' : 'text-silver'
+  const cur = current ?? (typeof value === 'number' ? value : 0)
+  const pct = goal ? Math.min(100, Math.round((cur / goal) * 100)) : null
+  const body = (
+    <div className="h-full rounded-xl border border-line bg-card p-4 transition hover:border-muted">
+      <div className="text-xs tracking-wide text-muted uppercase">{label}</div>
+      <div className={`mt-1 font-display text-3xl font-bold sm:text-4xl ${color}`}>{value}</div>
+      {pct !== null && (
+        <div className="mt-2">
+          <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+          </div>
+          <div className="mt-1 text-xs text-muted">{goalText ?? `Meta ${goal}`} · {pct}%</div>
+        </div>
+      )}
+      {note && <div className="mt-1 text-xs text-muted">{note}</div>}
+    </div>
+  )
+  return to ? <Link to={to} className="block">{body}</Link> : body
 }

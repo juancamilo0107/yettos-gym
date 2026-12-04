@@ -15,6 +15,7 @@ const FRONT_DESK: Role[] = ['owner', 'admin', 'reception']
 export const NAV: NavItem[] = [
   { to: '/', label: 'Inicio', icon: 'home', roles: ALL },
   { to: '/socios', label: 'Socios', icon: 'members', roles: ALL },
+  { to: '/vencimientos', label: 'Vencimientos', icon: 'calendar', roles: ALL },
   { to: '/planes', label: 'Planes', icon: 'plans', roles: FRONT_DESK },
   { to: '/usuarios', label: 'Usuarios', icon: 'users', roles: MANAGERS },
   { to: '/configuracion', label: 'Configuración', icon: 'settings', roles: MANAGERS },
