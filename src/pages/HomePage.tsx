@@ -5,7 +5,7 @@ import { Alert, Card, PageHeader, Spinner } from '../components/ui'
 import { DueList } from '../components/DueList'
 import { errorMessage, supabase } from '../lib/supabase'
 import { formatMoney } from '../lib/format'
-import { canEditMembers } from '../nav'
+import { canEditMembers, isManager } from '../nav'
 import type { MemberSummary } from '../lib/types'
 
 interface Stats {
@@ -37,8 +37,17 @@ export default function HomePage() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [upcoming, setUpcoming] = useState<MemberSummary[] | null>(null)
   const [error, setError] = useState('')
+  const [pendingAuth, setPendingAuth] = useState(0)
+  const [cashOpen, setCashOpen] = useState<boolean | null>(null)
 
   useEffect(() => {
+    if (isManager(profile?.role)) {
+      supabase.from('authorization_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+        .then(({ count }) => setPendingAuth(count ?? 0))
+    }
+    if (canEditMembers(profile?.role)) {
+      supabase.from('cash_sessions').select('id').eq('status', 'open').maybeSingle().then(({ data }) => setCashOpen(Boolean(data)))
+    }
     ;(async () => {
       const { data, error } = await supabase.rpc('dashboard_stats')
       if (error) return setError(errorMessage(error))
@@ -54,7 +63,7 @@ export default function HomePage() {
       if (e2) return setError(errorMessage(e2))
       setUpcoming(m as MemberSummary[])
     })()
-  }, [])
+  }, [profile?.role])
 
   const first = profile?.full_name.split(' ')[0] ?? ''
   if (error) return <Alert>{error}</Alert>
@@ -64,6 +73,16 @@ export default function HomePage() {
   return (
     <>
       <PageHeader title={`Hola, ${first}`} subtitle="Yettos Gym · Salud y Vida" />
+      {pendingAuth > 0 && (
+        <Link to="/autorizaciones" className="mb-4 block rounded-xl border border-accent/50 bg-accent/10 p-4 text-sm font-semibold text-accent">
+          Tienes {pendingAuth === 1 ? '1 solicitud' : `${pendingAuth} solicitudes`} de autorización pendiente{pendingAuth === 1 ? '' : 's'}. Toca para revisar.
+        </Link>
+      )}
+      {cashOpen === false && (
+        <Link to="/caja" className="mb-4 block rounded-xl border border-line bg-card p-4 text-sm text-muted hover:text-silver">
+          La caja está cerrada. <span className="text-accent">Ábrela</span> para poder cobrar.
+        </Link>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Socios activos" value={stats.active_members} to="/socios" goal={stats.active_goal} />

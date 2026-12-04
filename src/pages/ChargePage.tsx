@@ -7,7 +7,9 @@ import { MemberStatusBadge } from '../components/MemberStatus'
 import { errorMessage, newIdempotencyKey, supabase } from '../lib/supabase'
 import { formatDate, formatMoney, parseMoneyInput, planDuration } from '../lib/format'
 import { isManager } from '../nav'
-import type { MemberSummary, PaymentMethod, Plan } from '../lib/types'
+import { useToday } from '../lib/today'
+import { AuthorizeDialog } from '../components/AuthorizeDialog'
+import { promoDiscount, type MemberSummary, type PaymentMethod, type Plan, type Promotion } from '../lib/types'
 
 interface PayRow {
   methodId: string
@@ -18,12 +20,18 @@ export default function ChargePage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { profile } = useAuth()
-  const canDiscount = isManager(profile?.role)
+  const manager = isManager(profile?.role)
+  const today = useToday()
 
   const [member, setMember] = useState<MemberSummary | null>(null)
   const [plans, setPlans] = useState<Plan[]>([])
   const [methods, setMethods] = useState<PaymentMethod[]>([])
   const [loadError, setLoadError] = useState('')
+  const [cashOpen, setCashOpen] = useState<boolean | null>(null)
+  const [promos, setPromos] = useState<Promotion[]>([])
+  const [promoId, setPromoId] = useState('')
+  const [askAuth, setAskAuth] = useState(false)
+  const [authId, setAuthId] = useState<{ id: string; amount: number } | null>(null)
 
   const [planId, setPlanId] = useState('')
   const [qty, setQty] = useState(1)
@@ -41,8 +49,12 @@ export default function ChargePage() {
       supabase.from('member_summary').select('*').eq('id', id!).single(),
       supabase.from('plans').select('*').eq('active', true).order('sort_order').order('name'),
       supabase.from('payment_methods').select('*').eq('active', true).order('sort_order').order('name'),
-    ]).then(([m, p, pm]) => {
+      supabase.from('cash_sessions').select('id').eq('status', 'open').maybeSingle(),
+      supabase.from('promotions').select('*').eq('active', true).order('name'),
+    ]).then(([m, p, pm, cs, pr]) => {
       const err = m.error || p.error || pm.error
+      setCashOpen(Boolean(cs.data))
+      setPromos((pr.data as Promotion[]) ?? [])
       if (err) return setLoadError(errorMessage(err))
       setMember(m.data as MemberSummary)
       setPlans(p.data as Plan[])
@@ -56,8 +68,11 @@ export default function ChargePage() {
   const plan = plans.find((p) => p.id === planId) ?? null
   const quantity = plan?.is_day_pass ? 1 : qty
   const subtotal = plan ? Number(plan.price) * quantity : 0
+  const validPromos = today ? promos.filter((p) => p.start_date <= today && today <= p.end_date && (!p.plan_id || p.plan_id === planId)) : []
+  const promo = validPromos.find((p) => p.id === promoId) ?? null
+  const promoValue = plan ? promoDiscount(promo, plan.id, Number(plan.price), quantity) : 0
   const discountValue = Number(parseMoneyInput(discount) ?? 0)
-  const total = Math.max(subtotal - discountValue, 0)
+  const total = Math.max(subtotal - promoValue - discountValue, 0)
   const paid = rows.reduce((s, r) => s + Number(r.amount || 0), 0)
   const balance = total - paid
 
@@ -94,12 +109,16 @@ export default function ChargePage() {
     setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   }
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
+  async function submit(e: FormEvent, approvedId?: string) {
+    e?.preventDefault()
     if (busy) return
     setError('')
     if (!plan) return setError('Escoge un plan.')
-    if (discountValue > subtotal) return setError('El descuento no puede ser mayor que el valor.')
+    if (!cashOpen) return setError('No hay caja abierta. Abre la caja antes de cobrar.')
+    if (promoValue + discountValue > subtotal) return setError('El descuento no puede ser mayor que el valor.')
+    let auth = approvedId ?? (authId && discountValue <= authId.amount ? authId.id : undefined)
+    if (discountValue > 0 && !manager && !auth) return setAskAuth(true)
+    if (discountValue === 0) auth = undefined
     const payments = rows
       .filter((r) => Number(r.amount) > 0)
       .map((r) => ({ payment_method_id: r.methodId, amount: Number(r.amount) }))
@@ -112,6 +131,8 @@ export default function ChargePage() {
       p_payments: payments,
       p_idempotency_key: key.current,
       p_notes: '',
+      p_promotion_id: promo?.id ?? null,
+      p_auth_request_id: auth ?? null,
     })
     if (error) {
       setBusy(false)
@@ -224,15 +245,30 @@ export default function ChargePage() {
           <Card title="Resumen">
             <dl className="space-y-2 text-sm">
               <Row label="Valor">{formatMoney(subtotal)}</Row>
-              {canDiscount ? (
+              {validPromos.length > 0 && (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted">Promoción</dt>
+                  <dd className="w-40">
+                    <Select value={promoId} onChange={(e) => setPromoId(e.target.value)} aria-label="Promoción">
+                      <option value="">Ninguna</option>
+                      {validPromos.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </Select>
+                  </dd>
+                </div>
+              )}
+              {promoValue > 0 && <Row label="Descuento promoción"><span className="text-accent">-{formatMoney(promoValue)}</span></Row>}
+              {(
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-muted">Descuento</dt>
                   <dd className="w-32">
                     <Input inputMode="numeric" value={discount} placeholder="$0" className="text-right" onChange={(e) => { const v = parseMoneyInput(e.target.value); setDiscount(v ? formatMoney(v) : '') }} aria-label="Descuento" />
                   </dd>
                 </div>
-              ) : (
-                <p className="text-xs text-muted">Los descuentos necesitan autorización del Dueño.</p>
+              )}
+              {!manager && discountValue > 0 && (
+                <p className="text-xs text-muted">
+                  {authId && discountValue <= authId.amount ? 'Descuento autorizado por el Dueño.' : 'Este descuento necesita autorización del Dueño. Se pide al cobrar.'}
+                </p>
               )}
               <div className="border-t border-line pt-2">
                 <Row label="Total"><span className="font-display text-2xl font-bold text-silver">{formatMoney(total)}</span></Row>
@@ -241,13 +277,31 @@ export default function ChargePage() {
               <Row label="Saldo"><span className={balance > 0 ? 'font-semibold text-danger' : balance < 0 ? 'text-danger' : 'text-silver'}>{formatMoney(balance)}</span></Row>
             </dl>
             {balance < 0 && <div className="mt-3"><Alert>Lo pagado supera el total.</Alert></div>}
+            {cashOpen === false && (
+              <div className="mt-3"><Alert>No hay caja abierta. <Link to="/caja" className="underline">Abre la caja</Link> antes de cobrar.</Alert></div>
+            )}
             {error && <div className="mt-3"><Alert>{error}</Alert></div>}
-            <Button type="submit" loading={busy} disabled={!plan || balance < 0} className="mt-4 w-full min-h-12 text-base">
+            <Button type="submit" loading={busy} disabled={!plan || balance < 0 || !cashOpen} className="mt-4 w-full min-h-12 text-base">
               {busy ? 'Cobrando…' : `Cobrar ${formatMoney(total)}`}
             </Button>
           </Card>
         </div>
       </form>
+
+      {askAuth && plan && (
+        <AuthorizeDialog
+          kind="discount"
+          payload={{ member_id: id, amount: discountValue, detail: plan.name }}
+          title="Autorizar descuento"
+          description={`Descuento de ${formatMoney(discountValue)} sobre ${plan.name} para ${member.first_names} ${member.last_names}.`}
+          onClose={() => setAskAuth(false)}
+          onDone={(reqId) => {
+            setAskAuth(false)
+            setAuthId({ id: reqId, amount: discountValue })
+            submit(undefined as unknown as FormEvent, reqId)
+          }}
+        />
+      )}
     </>
   )
 }

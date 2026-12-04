@@ -51,3 +51,8 @@ export function planDuration(unit: 'months' | 'days', qty: number): string {
   if (unit === 'months') return qty === 1 ? '1 mes' : `${qty} meses`
   return qty === 1 ? '1 día' : `${qty} días`
 }
+
+export function formatTime(ts: string | null | undefined): string {
+  if (!ts) return '—'
+  return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', timeStyle: 'short' }).format(new Date(ts))
+}

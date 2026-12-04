@@ -35,6 +35,8 @@ export interface GymSettings {
   active_members_goal: number | null
   monthly_income_goal: string | null
   whatsapp_template: string
+  owner_whatsapp: string
+  freeze_max_days_year: number
   updated_at: string
 }
 
@@ -120,6 +122,7 @@ export interface MemberSummary {
   last_plan: string | null
   day_pass_today: boolean
   status: MemberStatus
+  frozen_until: string | null
 }
 
 export interface SaleOverview {
@@ -139,6 +142,8 @@ export interface SaleOverview {
   voided_at: string | null
   paid: string
   balance: string
+  promotion_name: string | null
+  promotion_discount: string
 }
 
 export interface SaleItem {
@@ -174,4 +179,56 @@ export interface Membership {
   start_date: string
   due_date: string
   status: 'active' | 'voided'
+}
+
+export type PromotionKind = 'percent' | 'fixed' | 'plan_price'
+
+export interface Promotion {
+  id: string
+  name: string
+  kind: PromotionKind
+  value: string
+  plan_id: string | null
+  start_date: string
+  end_date: string
+  active: boolean
+}
+
+export type AuthKind = 'discount' | 'void_sale' | 'void_payment' | 'freeze'
+
+export interface AuthorizationRequest {
+  id: string
+  kind: AuthKind
+  payload: Record<string, unknown>
+  summary: string
+  reason: string
+  method: 'pin' | 'remote'
+  status: 'pending' | 'approved' | 'rejected' | 'used' | 'cancelled'
+  requested_by: string
+  requested_at: string
+  decided_by: string | null
+  decided_at: string | null
+  decision_note: string
+  used_at: string | null
+}
+
+export interface Freeze {
+  id: string
+  member_id: string
+  start_date: string
+  days: number
+  end_date: string
+  reason_type: 'viaje' | 'incapacidad'
+  notes: string
+  created_by: string
+  created_at: string
+}
+
+/** Descuento de una promoción sobre un plan (igual que lo calcula el servidor). */
+export function promoDiscount(p: Promotion | null | undefined, planId: string, price: number, qty: number) {
+  if (!p || (p.plan_id && p.plan_id !== planId)) return 0
+  const line = price * qty
+  const v = Number(p.value)
+  const d = p.kind === 'percent' ? Math.round((line * v) / 100) : p.kind === 'plan_price' ? Math.max(line - v * qty, 0) : v
+  return Math.min(d, line)
 }

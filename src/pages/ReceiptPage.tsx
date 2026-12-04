@@ -56,6 +56,7 @@ export default function ReceiptPage() {
   const active = memberships.filter((m) => m.status === 'active' && !m.is_day_pass)
   const period = active.length ? `${formatDate(active[0].start_date)} al ${formatDate(active[active.length - 1].due_date)}` : null
   const nextPay = active.length ? active[active.length - 1].due_date : null
+  const manualDiscount = Number(sale.discount) - Number(sale.promotion_discount ?? 0)
 
   const text = [
     `*${gym.name}* · ${gym.slogan}`,
@@ -64,7 +65,8 @@ export default function ReceiptPage() {
     member ? `Socio: ${member.first_names} ${member.last_names} · ${member.doc_type} ${member.doc_number}` : '',
     '',
     ...items.map((i) => `${i.description}${i.quantity > 1 ? ` × ${i.quantity}` : ''}: ${formatMoney(i.line_total)}`),
-    Number(sale.discount) > 0 ? `Descuento: -${formatMoney(sale.discount)}` : '',
+    Number(sale.promotion_discount) > 0 ? `Promoción ${sale.promotion_name}: -${formatMoney(sale.promotion_discount)}` : '',
+    manualDiscount > 0 ? `Descuento: -${formatMoney(manualDiscount)}` : '',
     `Total: ${formatMoney(sale.total)}`,
     ...payments.map((p) => `Pago ${formatDate(p.paid_date)} (${p.method_name}): ${formatMoney(p.amount)}`),
     `Saldo pendiente: ${formatMoney(sale.balance)}`,
@@ -125,8 +127,11 @@ export default function ReceiptPage() {
                 <td className="py-1 text-right whitespace-nowrap">{formatMoney(i.line_total)}</td>
               </tr>
             ))}
-            {Number(sale.discount) > 0 && (
-              <tr><td className="py-1 text-muted print:text-black">Descuento</td><td className="py-1 text-right">-{formatMoney(sale.discount)}</td></tr>
+            {Number(sale.promotion_discount) > 0 && (
+              <tr><td className="py-1 text-muted print:text-black">Promoción {sale.promotion_name}</td><td className="py-1 text-right">-{formatMoney(sale.promotion_discount)}</td></tr>
+            )}
+            {manualDiscount > 0 && (
+              <tr><td className="py-1 text-muted print:text-black">Descuento</td><td className="py-1 text-right">-{formatMoney(manualDiscount)}</td></tr>
             )}
             <tr className="border-t border-line print:border-black">
               <td className="pt-2 font-semibold">Total</td>

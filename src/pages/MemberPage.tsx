@@ -4,12 +4,14 @@ import { useAuth } from '../auth/AuthProvider'
 import { Alert, Badge, Button, Card, PageHeader, Spinner } from '../components/ui'
 import { MemberStatusBadge } from '../components/MemberStatus'
 import { AddPaymentDialog, VoidSaleDialog } from '../components/SaleDialogs'
+import { AuthorizeDialog } from '../components/AuthorizeDialog'
+import { FreezeDialog } from '../components/FreezeDialog'
 import { Icon } from '../components/Icon'
 import { errorMessage, supabase } from '../lib/supabase'
 import { formatDate, formatDateTime, formatMoney } from '../lib/format'
 import { ageOn, useToday } from '../lib/today'
 import { canEditMembers, isManager } from '../nav'
-import { DOC_TYPES, type CustomField, type Member, type MemberSummary, type Membership, type Payment, type SaleItem, type SaleOverview } from '../lib/types'
+import { DOC_TYPES, type CustomField, type Freeze, type Member, type MemberSummary, type Membership, type Payment, type SaleItem, type SaleOverview } from '../lib/types'
 
 export default function MemberPage() {
   const { id } = useParams()
@@ -25,15 +27,18 @@ export default function MemberPage() {
   const [payments, setPayments] = useState<Payment[]>([])
   const [names, setNames] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
-  const [dialog, setDialog] = useState<{ kind: 'pay' | 'void'; sale: SaleOverview } | null>(null)
+  const [freezes, setFreezes] = useState<Freeze[]>([])
+  const [dialog, setDialog] = useState<{ kind: 'pay' | 'void' | 'void-auth'; sale: SaleOverview } | { kind: 'freeze' } | null>(null)
   const frontDesk = canEditMembers(profile?.role)
 
   const loadMoney = useCallback(async () => {
-    const [ms, sm] = await Promise.all([
+    const [ms, sm, fz] = await Promise.all([
       supabase.from('memberships').select('*').eq('member_id', id!).order('start_date', { ascending: false }),
       supabase.from('member_summary').select('*').eq('id', id!).maybeSingle(),
+      supabase.from('membership_freezes').select('*').eq('member_id', id!).order('start_date', { ascending: false }),
     ])
     setMemberships((ms.data as Membership[]) ?? [])
+    setFreezes((fz.data as Freeze[]) ?? [])
     setSummary((sm.data as MemberSummary) ?? null)
     if (!frontDesk) return
     const { data: ss } = await supabase.from('sale_overview').select('*').eq('member_id', id!).order('created_at', { ascending: false })
@@ -94,7 +99,10 @@ export default function MemberPage() {
       <div className="grid gap-5 lg:grid-cols-3">
         <Card title="Membresía" className="lg:col-span-1">
           <div className="space-y-3">
-            {summary ? <MemberStatusBadge status={summary.status} /> : <Badge>…</Badge>}
+            <div className="flex flex-wrap items-center gap-2">
+              {summary ? <MemberStatusBadge status={summary.status} /> : <Badge>…</Badge>}
+              {summary?.frozen_until && <Badge tone="accent">Congelado hasta el {formatDate(summary.frozen_until)}</Badge>}
+            </div>
             {summary?.current_plan && <div className="text-sm text-silver">{summary.current_plan}</div>}
             {summary?.due_date && (
               <div>
@@ -112,6 +120,9 @@ export default function MemberPage() {
               <Button className="w-full min-h-12" onClick={() => navigate(`/socios/${member.id}/cobrar`)}>
                 {summary?.status === 'none' ? 'Cobrar' : 'Renovar / cobrar'}
               </Button>
+            )}
+            {frontDesk && summary?.status === 'active' && today && (
+              <Button variant="secondary" className="w-full" onClick={() => setDialog({ kind: 'freeze' })}>Congelar</Button>
             )}
           </div>
         </Card>
@@ -194,7 +205,7 @@ export default function MemberPage() {
                       <div className="flex flex-wrap gap-2">
                         {!voided && Number(s.balance) > 0 && <Button variant="secondary" onClick={() => setDialog({ kind: 'pay', sale: s })}>Abonar</Button>}
                         <Button variant="ghost" onClick={() => navigate(`/ventas/${s.id}`)}>Comprobante</Button>
-                        {!voided && isManager(profile?.role) && <Button variant="danger" onClick={() => setDialog({ kind: 'void', sale: s })}>Anular</Button>}
+                        {!voided && <Button variant="danger" onClick={() => setDialog({ kind: isManager(profile?.role) ? 'void' : 'void-auth', sale: s })}>Anular</Button>}
                       </div>
                     </div>
                   </li>
@@ -221,8 +232,35 @@ export default function MemberPage() {
             ))}
           </ul>
         )}
+        {freezes.length > 0 && (
+          <>
+            <h3 className="mt-5 mb-2 text-xs tracking-wide text-muted uppercase">Congelamientos</h3>
+            <ul className="divide-y divide-line/60 text-sm">
+              {freezes.map((f) => (
+                <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span className="text-silver">{f.days} días · {f.reason_type === 'viaje' ? 'Viaje' : 'Incapacidad'}</span>
+                  <span className="text-muted">{formatDate(f.start_date)} → {formatDate(f.end_date)}{f.notes && ` · ${f.notes}`}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </Card>
 
+      {dialog?.kind === 'freeze' && today && (
+        <FreezeDialog memberId={member.id} memberName={`${member.first_names} ${member.last_names}`} today={today}
+          onClose={() => setDialog(null)} onDone={() => { setDialog(null); loadMoney() }} />
+      )}
+      {dialog?.kind === 'void-auth' && (
+        <AuthorizeDialog
+          kind="void_sale"
+          payload={{ sale_id: dialog.sale.id }}
+          title={`Anular comprobante #${dialog.sale.receipt_no}`}
+          description={`Se anula la venta de ${formatMoney(dialog.sale.total)}: sus membresías y pagos quedan sin efecto. Necesita autorización del Dueño.`}
+          onClose={() => setDialog(null)}
+          onDone={() => { setDialog(null); loadMoney() }}
+        />
+      )}
       {dialog?.kind === 'pay' && <AddPaymentDialog sale={dialog.sale} onClose={() => setDialog(null)} onDone={() => { setDialog(null); loadMoney() }} />}
       {dialog?.kind === 'void' && <VoidSaleDialog sale={dialog.sale} onClose={() => setDialog(null)} onDone={() => { setDialog(null); loadMoney() }} />}
     </>

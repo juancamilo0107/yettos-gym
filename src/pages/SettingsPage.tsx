@@ -160,6 +160,8 @@ function RemindersGoalsCard({ settings, onSaved }: { settings: GymSettings; onSa
   const [days, setDays] = useState(settings.reminder_days.join(', '))
   const [members, setMembers] = useState(settings.active_members_goal?.toString() ?? '')
   const [income, setIncome] = useState(settings.monthly_income_goal ? formatMoney(settings.monthly_income_goal) : '')
+  const [ownerWa, setOwnerWa] = useState(settings.owner_whatsapp ?? '')
+  const [freezeMax, setFreezeMax] = useState(String(settings.freeze_max_days_year ?? 30))
   const s = useSave(onSaved)
 
   function submit(e: FormEvent) {
@@ -173,15 +175,19 @@ function RemindersGoalsCard({ settings, onSaved }: { settings: GymSettings; onSa
     const m = members.trim() === '' ? null : Number(members)
     if (m !== null && (!Number.isInteger(m) || m < 0)) return s.setError('La meta de socios debe ser un número entero.')
     const inc = income.trim() === '' ? null : parseMoneyInput(income)
+    const wa = ownerWa.replace(/\D/g, '')
+    if (wa && wa.length !== 10) return s.setError('El WhatsApp del Dueño debe tener 10 dígitos.')
+    const fm = Number(freezeMax)
+    if (!Number.isInteger(fm) || fm < 0 || fm > 365) return s.setError('El máximo de días congelados debe estar entre 0 y 365.')
     s.run(async () => {
-      await saveSettings({ reminder_days: uniq, active_members_goal: m, monthly_income_goal: inc })
+      await saveSettings({ reminder_days: uniq, active_members_goal: m, monthly_income_goal: inc, owner_whatsapp: wa, freeze_max_days_year: fm })
       setDays(uniq.join(', '))
       setIncome(inc ? formatMoney(inc) : '')
     })
   }
 
   return (
-    <Card title="Recordatorios y metas">
+    <Card title="Recordatorios, metas y autorizaciones">
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label="Días de recordatorio antes del vencimiento" hint="0 = el mismo día que vence. Ej.: 3, 2, 0">
           <Input value={days} onChange={(e) => setDays(e.target.value)} inputMode="numeric" />
@@ -199,6 +205,12 @@ function RemindersGoalsCard({ settings, onSaved }: { settings: GymSettings; onSa
             inputMode="numeric"
             placeholder="Sin meta"
           />
+        </Field>
+        <Field label="WhatsApp del Dueño" hint="Para avisarle cuando Recepción pide una autorización. 10 dígitos.">
+          <Input value={ownerWa} onChange={(e) => setOwnerWa(e.target.value.replace(/\D/g, '').slice(0, 10))} inputMode="tel" />
+        </Field>
+        <Field label="Máximo de días congelados por socio al año">
+          <Input value={freezeMax} onChange={(e) => setFreezeMax(e.target.value.replace(/\D/g, ''))} inputMode="numeric" />
         </Field>
         <Feedback error={s.error} ok={s.ok} />
         <Button type="submit" loading={s.busy}>Guardar</Button>
