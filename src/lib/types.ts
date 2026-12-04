@@ -259,3 +259,19 @@ export interface InventoryMovement {
   created_by: string
   created_at: string
 }
+
+export interface ShiftOverview {
+  id: string
+  trainer_id: string
+  clock_in: string
+  clock_out: string | null
+  status: 'active' | 'voided'
+  reviewed: boolean
+  source: 'pin' | 'manual'
+  correction_reason: string | null
+  void_reason: string | null
+  payroll_id: string | null
+  shift_date: string
+  hours: string
+  needs_review: boolean
+}

@@ -21,6 +21,9 @@ import ReceiptPage from './pages/ReceiptPage'
 import DuesPage from './pages/DuesPage'
 import CashPage from './pages/CashPage'
 import ProductsPage from './pages/ProductsPage'
+import AttendancePage from './pages/AttendancePage'
+import ShiftsPage from './pages/ShiftsPage'
+import TrainersPage from './pages/TrainersPage'
 import AuthorizationsPage from './pages/AuthorizationsPage'
 import PromotionsPage from './pages/PromotionsPage'
 import { canEditMembers } from './nav'
@@ -70,6 +73,9 @@ export default function App() {
         <Route path="socios/:id/cobrar" element={<EditMembersGuard><ChargePage /></EditMembersGuard>} />
         <Route path="ventas/:id" element={<EditMembersGuard><ReceiptPage /></EditMembersGuard>} />
         <Route path="vencimientos" element={<DuesPage />} />
+        <Route path="asistencia" element={<AttendancePage />} />
+        <Route path="turnos" element={<ShiftsPage />} />
+        <Route path="entrenadores" element={<Guard path="/entrenadores"><TrainersPage /></Guard>} />
         <Route path="vender" element={<Guard path="/vender"><ChargePage /></Guard>} />
         <Route path="productos" element={<Guard path="/productos"><ProductsPage /></Guard>} />
         <Route path="caja" element={<Guard path="/caja"><CashPage /></Guard>} />

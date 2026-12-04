@@ -56,3 +56,21 @@ export function formatTime(ts: string | null | undefined): string {
   if (!ts) return '—'
   return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', timeStyle: 'short' }).format(new Date(ts))
 }
+
+/** Fecha y hora de Bogotá para un <input type="datetime-local"> (Colombia no cambia de horario). */
+export function toBogotaInput(ts: string | null | undefined): string {
+  if (!ts) return ''
+  const d = new Date(new Date(ts).getTime() - 5 * 3600_000)
+  return d.toISOString().slice(0, 16)
+}
+
+export function fromBogotaInput(v: string): string | null {
+  return v ? `${v}:00-05:00` : null
+}
+
+export function formatHours(h: number | string | null | undefined): string {
+  const n = Number(h ?? 0)
+  const hh = Math.floor(n)
+  const mm = Math.round((n - hh) * 60)
+  return `${hh} h${mm ? ` ${mm} min` : ''}`
+}
