@@ -9,7 +9,7 @@ import { formatDate, formatMoney, parseMoneyInput, planDuration } from '../lib/f
 import { isManager } from '../nav'
 import { useToday } from '../lib/today'
 import { AuthorizeDialog } from '../components/AuthorizeDialog'
-import { promoDiscount, type MemberSummary, type PaymentMethod, type Plan, type Promotion } from '../lib/types'
+import { promoDiscount, type MemberSummary, type PaymentMethod, type Plan, type Product, type Promotion } from '../lib/types'
 
 interface PayRow {
   methodId: string
@@ -24,6 +24,10 @@ export default function ChargePage() {
   const today = useToday()
 
   const [member, setMember] = useState<MemberSummary | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const [products, setProducts] = useState<Product[]>([])
+  const [cart, setCart] = useState<Record<string, number>>({})
+  const [askStock, setAskStock] = useState<{ productId: string; qty: number } | null>(null)
   const [plans, setPlans] = useState<Plan[]>([])
   const [methods, setMethods] = useState<PaymentMethod[]>([])
   const [loadError, setLoadError] = useState('')
@@ -46,17 +50,20 @@ export default function ChargePage() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from('member_summary').select('*').eq('id', id!).single(),
+      id ? supabase.from('member_summary').select('*').eq('id', id).single() : Promise.resolve({ data: null, error: null }),
       supabase.from('plans').select('*').eq('active', true).order('sort_order').order('name'),
       supabase.from('payment_methods').select('*').eq('active', true).order('sort_order').order('name'),
       supabase.from('cash_sessions').select('id').eq('status', 'open').maybeSingle(),
       supabase.from('promotions').select('*').eq('active', true).order('name'),
-    ]).then(([m, p, pm, cs, pr]) => {
+      supabase.from('products').select('*').eq('active', true).gt('sale_price', 0).order('sort_order').order('name'),
+    ]).then(([m, p, pm, cs, pr, pd]) => {
+      setProducts((pd.data as Product[]) ?? [])
       const err = m.error || p.error || pm.error
       setCashOpen(Boolean(cs.data))
       setPromos((pr.data as Promotion[]) ?? [])
       if (err) return setLoadError(errorMessage(err))
-      setMember(m.data as MemberSummary)
+      setMember((m.data as MemberSummary) ?? null)
+      setLoaded(true)
       setPlans(p.data as Plan[])
       const ms = pm.data as PaymentMethod[]
       setMethods(ms)
@@ -67,7 +74,9 @@ export default function ChargePage() {
 
   const plan = plans.find((p) => p.id === planId) ?? null
   const quantity = plan?.is_day_pass ? 1 : qty
-  const subtotal = plan ? Number(plan.price) * quantity : 0
+  const cartItems = products.filter((p) => cart[p.id] > 0).map((p) => ({ product: p, qty: cart[p.id] }))
+  const productsTotal = cartItems.reduce((s, c) => s + Number(c.product.sale_price) * c.qty, 0)
+  const subtotal = (plan ? Number(plan.price) * quantity : 0) + productsTotal
   const validPromos = today ? promos.filter((p) => p.start_date <= today && today <= p.end_date && (!p.plan_id || p.plan_id === planId)) : []
   const promo = validPromos.find((p) => p.id === promoId) ?? null
   const promoValue = plan ? promoDiscount(promo, plan.id, Number(plan.price), quantity) : 0
@@ -103,17 +112,21 @@ export default function ChargePage() {
   }, [plans])
 
   if (loadError) return <Alert>{loadError}</Alert>
-  if (!member) return <Spinner />
+  if (!loaded) return <Spinner />
 
   function setRow(i: number, patch: Partial<PayRow>) {
     setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   }
 
-  async function submit(e: FormEvent, approvedId?: string) {
+  function setCartQty(pid: string, q: number) {
+    setCart((c) => ({ ...c, [pid]: Math.max(0, Math.min(999, q)) }))
+  }
+
+  async function submit(e: FormEvent, approvedId?: string, stockAuthId?: string) {
     e?.preventDefault()
     if (busy) return
     setError('')
-    if (!plan) return setError('Escoge un plan.')
+    if (!plan && cartItems.length === 0) return setError(id ? 'Escoge un plan o agrega productos.' : 'Agrega al menos un producto.')
     if (!cashOpen) return setError('No hay caja abierta. Abre la caja antes de cobrar.')
     if (promoValue + discountValue > subtotal) return setError('El descuento no puede ser mayor que el valor.')
     let auth = approvedId ?? (authId && discountValue <= authId.amount ? authId.id : undefined)
@@ -123,39 +136,56 @@ export default function ChargePage() {
       .filter((r) => Number(r.amount) > 0)
       .map((r) => ({ payment_method_id: r.methodId, amount: Number(r.amount) }))
     if (paid > total) return setError('Lo pagado no puede ser mayor que el total.')
+    if (!id && paid < total) return setError('Una venta sin socio se paga completa.')
+    const items: Record<string, unknown>[] = []
+    if (plan) items.push({ plan_id: plan.id, quantity })
+    for (const c of cartItems) items.push({ product_id: c.product.id, quantity: c.qty })
     setBusy(true)
     const { data, error } = await supabase.rpc('create_sale', {
-      p_member_id: id,
-      p_items: [{ plan_id: plan.id, quantity }],
+      p_member_id: id ?? null,
+      p_items: items,
       p_discount: discountValue,
       p_payments: payments,
       p_idempotency_key: key.current,
       p_notes: '',
       p_promotion_id: promo?.id ?? null,
       p_auth_request_id: auth ?? null,
+      p_stock_auth_id: stockAuthId ?? null,
     })
     if (error) {
       setBusy(false)
+      const m = /^stock:([0-9a-f-]+):(\d+)$/.exec(error.hint ?? '')
+      if (m && !manager) {
+        setAskStock({ productId: m[1], qty: Number(m[2]) })
+        return setError(errorMessage(error))
+      }
       return setError(errorMessage(error))
     }
     navigate(`/ventas/${data}`, { replace: true })
   }
 
   const renewalNote =
-    member.status === 'active' ? 'Renovación anticipada: arranca cuando vence la membresía actual.'
+    !member ? null
+      : member.status === 'active' ? 'Renovación anticipada: arranca cuando vence la membresía actual.'
       : member.status === 'expired' ? 'Renovación: arranca hoy (no se cobran los días sin venir).'
         : null
 
   return (
     <>
-      <Link to={`/socios/${id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-silver">
-        <Icon name="back" className="h-4 w-4" /> Volver a la ficha
-      </Link>
-      <PageHeader title="Cobrar" subtitle={`${member.first_names} ${member.last_names} · ${member.doc_type} ${member.doc_number}`} />
+      {member ? (
+        <>
+          <Link to={`/socios/${id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-silver">
+            <Icon name="back" className="h-4 w-4" /> Volver a la ficha
+          </Link>
+          <PageHeader title="Cobrar" subtitle={`${member.first_names} ${member.last_names} · ${member.doc_type} ${member.doc_number}`} />
+        </>
+      ) : (
+        <PageHeader title="Vender" subtitle="Venta de productos o servicios sin socio. Para cobrar un plan, entra por la ficha del socio." />
+      )}
 
       <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[1fr_22rem]" noValidate>
         <div className="space-y-5">
-          <Card title="Plan">
+          {member && <Card title="Plan" actions={plan && <Button type="button" variant="ghost" onClick={() => setPlanId('')}>Quitar plan</Button>}>
             <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted">
               Estado actual: <MemberStatusBadge status={member.status} />
               {member.due_date && <span>· vence {formatDate(member.due_date)}</span>}
@@ -203,6 +233,34 @@ export default function ChargePage() {
                 {plan?.is_day_pass ? <div className="mt-1 text-xs text-muted">Vale solo por hoy.</div> : renewalNote && <div className="mt-1 text-xs text-muted">{renewalNote}</div>}
               </div>
             )}
+          </Card>}
+
+          <Card title="Productos y servicios">
+            {products.length === 0 ? (
+              <p className="text-sm text-muted">No hay productos con precio de venta. Configúralos en Productos.</p>
+            ) : (
+              <ul className="divide-y divide-line/60">
+                {products.map((p) => {
+                  const q = cart[p.id] ?? 0
+                  const short = !p.is_service && q > p.stock
+                  return (
+                    <li key={p.id} className="flex items-center justify-between gap-3 py-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium text-silver">{p.name}</div>
+                        <div className={`text-xs ${short ? 'text-danger' : 'text-muted'}`}>
+                          {formatMoney(p.sale_price)}{!p.is_service && ` · quedan ${p.stock}`}{short && !manager && ' · necesita autorización'}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button type="button" variant="secondary" className="h-10 w-10 px-0" aria-label={`Quitar ${p.name}`} disabled={q === 0} onClick={() => setCartQty(p.id, q - 1)}>−</Button>
+                        <span className="w-8 text-center font-display text-lg text-silver" aria-live="polite">{q}</span>
+                        <Button type="button" variant="secondary" className="h-10 w-10 px-0" aria-label={`Agregar ${p.name}`} onClick={() => setCartQty(p.id, q + 1)}>+</Button>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </Card>
 
           <Card title="Pago" actions={rows.length < methods.length && (
@@ -236,7 +294,7 @@ export default function ChargePage() {
                   )}
                 </div>
               ))}
-              <p className="text-xs text-muted">Si paga solo una parte, el resto queda como saldo pendiente. Puede entrenar con saldo.</p>
+              <p className="text-xs text-muted">{member ? 'Si paga solo una parte, el resto queda como saldo pendiente. Puede entrenar con saldo.' : 'Una venta sin socio se paga completa.'}</p>
             </div>
           </Card>
         </div>
@@ -281,19 +339,33 @@ export default function ChargePage() {
               <div className="mt-3"><Alert>No hay caja abierta. <Link to="/caja" className="underline">Abre la caja</Link> antes de cobrar.</Alert></div>
             )}
             {error && <div className="mt-3"><Alert>{error}</Alert></div>}
-            <Button type="submit" loading={busy} disabled={!plan || balance < 0 || !cashOpen} className="mt-4 w-full min-h-12 text-base">
+            <Button type="submit" loading={busy} disabled={(!plan && cartItems.length === 0) || balance < 0 || !cashOpen} className="mt-4 w-full min-h-12 text-base">
               {busy ? 'Cobrando…' : `Cobrar ${formatMoney(total)}`}
             </Button>
           </Card>
         </div>
       </form>
 
-      {askAuth && plan && (
+      {askStock && (
+        <AuthorizeDialog
+          kind="negative_stock"
+          payload={{ product_id: askStock.productId, quantity: askStock.qty }}
+          title="Vender sin stock"
+          description={`No hay suficiente ${products.find((p) => p.id === askStock.productId)?.name ?? 'producto'} en inventario. Para vender ${askStock.qty} se necesita autorización del Dueño.`}
+          onClose={() => setAskStock(null)}
+          onDone={(reqId) => {
+            setAskStock(null)
+            setError('')
+            submit(undefined as unknown as FormEvent, undefined, reqId)
+          }}
+        />
+      )}
+      {askAuth && (
         <AuthorizeDialog
           kind="discount"
-          payload={{ member_id: id, amount: discountValue, detail: plan.name }}
+          payload={{ member_id: id ?? null, amount: discountValue, detail: plan?.name ?? 'productos' }}
           title="Autorizar descuento"
-          description={`Descuento de ${formatMoney(discountValue)} sobre ${plan.name} para ${member.first_names} ${member.last_names}.`}
+          description={`Descuento de ${formatMoney(discountValue)}${member ? ` para ${member.first_names} ${member.last_names}` : ''}.`}
           onClose={() => setAskAuth(false)}
           onDone={(reqId) => {
             setAskAuth(false)

@@ -194,7 +194,7 @@ export interface Promotion {
   active: boolean
 }
 
-export type AuthKind = 'discount' | 'void_sale' | 'void_payment' | 'freeze'
+export type AuthKind = 'discount' | 'void_sale' | 'void_payment' | 'freeze' | 'negative_stock'
 
 export interface AuthorizationRequest {
   id: string
@@ -231,4 +231,31 @@ export function promoDiscount(p: Promotion | null | undefined, planId: string, p
   const v = Number(p.value)
   const d = p.kind === 'percent' ? Math.round((line * v) / 100) : p.kind === 'plan_price' ? Math.max(line - v * qty, 0) : v
   return Math.min(d, line)
+}
+
+export interface Product {
+  id: string
+  name: string
+  is_service: boolean
+  cost_price: string
+  sale_price: string
+  stock: number
+  min_stock: number
+  active: boolean
+  sort_order: number
+}
+
+export type InventoryKind = 'purchase' | 'sale' | 'waste' | 'adjustment' | 'sale_void'
+
+export interface InventoryMovement {
+  id: string
+  product_id: string
+  kind: InventoryKind
+  quantity: number
+  stock_after: number
+  unit_cost: string | null
+  reason: string
+  sale_id: string | null
+  created_by: string
+  created_at: string
 }

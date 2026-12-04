@@ -85,7 +85,11 @@ export default function ReceiptPage() {
           <Link to={`/socios/${member.id}`} className="inline-flex items-center gap-1 text-sm text-muted hover:text-silver">
             <Icon name="back" className="h-4 w-4" /> Volver a la ficha
           </Link>
-        ) : <span />}
+        ) : (
+          <Link to="/vender" className="inline-flex items-center gap-1 text-sm text-muted hover:text-silver">
+            <Icon name="back" className="h-4 w-4" /> Nueva venta
+          </Link>
+        )}
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
           {waLink && <a href={waLink} target="_blank" rel="noreferrer"><Button variant="whatsapp">Enviar por WhatsApp</Button></a>}
