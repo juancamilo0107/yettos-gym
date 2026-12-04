@@ -1,7 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+// Se limpian espacios y saltos de línea, y si los dos valores quedaron cruzados en la configuración, se corrigen.
+const rawUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim()
+const rawKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim()
+const swapped = !!rawUrl && !/^https?:\/\//.test(rawUrl) && !!rawKey && /^https?:\/\//.test(rawKey)
+const url = swapped ? rawKey : rawUrl
+const key = swapped ? rawUrl : rawKey
 
 export const isConfigured = Boolean(url && key)
 
