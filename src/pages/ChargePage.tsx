@@ -143,10 +143,6 @@ export default function ChargePage() {
       .map((r) => ({ payment_method_id: r.methodId, amount: Number(r.amount) }))
     if (paid > total) return setError('Lo pagado no puede ser mayor que el total.')
     if (!id && paid < total) return setError('Una venta sin usuario se paga completa.')
-    // Evita cobrar dos veces: si ya tiene el mes pagado, se pide confirmar.
-    if (!approvedId && !stockAuthId && alreadyPaid && preview && !window.confirm(
-      `${member?.first_names} ya tiene pago hasta el ${formatDate(member!.due_date!)}.\n\nSi cobras de nuevo, este pago cubre del ${formatDate(preview.start_date)} al ${formatDate(preview.due_date)}.\n\n¿Cobrar de todos modos?`,
-    )) return
     const items: Record<string, unknown>[] = []
     if (plan) items.push({ plan_id: plan.id, quantity })
     for (const c of cartItems) items.push({ product_id: c.product.id, quantity: c.qty })
@@ -242,7 +238,7 @@ export default function ChargePage() {
                 </div>
                 {alreadyPaid && member?.due_date && (
                   <div className="mt-2 rounded-md border border-accent/40 bg-accent/10 px-2 py-1.5 text-xs text-orange-100">
-                    Ojo: ya tiene pago hasta el <strong>{formatDate(member.due_date)}</strong>. Este cobro sería un mes adicional.
+                    Ya tiene pago hasta el <strong>{formatDate(member.due_date)}</strong>. Este cobro suma un periodo más desde esa fecha.
                   </div>
                 )}
                 {plan?.is_day_pass ? <div className="mt-1 text-xs text-muted">Vale solo por hoy.</div> : renewalNote && <div className="mt-1 text-xs text-muted">{renewalNote}</div>}
