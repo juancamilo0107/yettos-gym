@@ -137,7 +137,7 @@ export default function MemberFormPage() {
                 {DOC_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
               </Select>
             </Field>
-            <Field label="Número de documento (opcional por ahora)"><Input value={form.doc_number} onChange={(e) => set('doc_number', e.target.value)} inputMode={form.doc_type === 'PA' || form.doc_type === 'PPT' ? 'text' : 'numeric'} /></Field>
+            <Field label="Número de documento (opcional)"><Input value={form.doc_number} onChange={(e) => set('doc_number', e.target.value)} inputMode={form.doc_type === 'PA' || form.doc_type === 'PPT' ? 'text' : 'numeric'} /></Field>
             <Field label="Teléfono (WhatsApp)" hint="10 dígitos, sin +57. Opcional."><Input value={form.phone} onChange={(e) => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))} inputMode="tel" /></Field>
             <Field label="Fecha de nacimiento (opcional)" hint={age !== null && age >= 0 ? `${age} años` : undefined}>
               <Input type="date" value={form.birth_date} onChange={(e) => set('birth_date', e.target.value)} max={today ?? undefined} />
