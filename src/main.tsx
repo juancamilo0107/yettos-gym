@@ -10,6 +10,9 @@ import '@fontsource/barlow-condensed/700.css'
 import './index.css'
 import { AuthProvider } from './auth/AuthProvider'
 import App from './App'
+import { initFx } from './lib/fx'
+
+initFx()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -79,7 +79,7 @@ export default function HomePage() {
         </Link>
       )}
       {cashOpen === false && (
-        <Link to="/caja" className="mb-4 block rounded-xl border border-line bg-card p-4 text-sm text-muted hover:text-silver">
+        <Link to="/caja" className="fx glass mb-4 block rounded-2xl p-4 text-sm text-muted hover:text-silver">
           La caja está cerrada. <span className="text-accent">Ábrela</span> para poder cobrar.
         </Link>
       )}
@@ -132,13 +132,13 @@ function Stat({ label, value, to, tone, goal, current, goalText, note }: {
   const cur = current ?? (typeof value === 'number' ? value : 0)
   const pct = goal ? Math.min(100, Math.round((cur / goal) * 100)) : null
   const body = (
-    <div className="h-full rounded-xl border border-line bg-card p-4 transition hover:border-muted">
+    <div className="fx glass h-full rounded-2xl p-4">
       <div className="text-xs tracking-wide text-muted uppercase">{label}</div>
-      <div className={`mt-1 font-display text-3xl font-bold sm:text-4xl ${color}`}>{value}</div>
+      <div className={`mt-1 font-display text-3xl font-bold sm:text-4xl ${color}`} style={{ textShadow: '0 0 18px color-mix(in srgb, currentColor 35%, transparent)' }}>{value}</div>
       {pct !== null && (
         <div className="mt-2">
-          <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+          <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-gradient-to-r from-accent to-cyan shadow-[0_0_12px_rgb(255_138_43/0.7)]" style={{ width: `${pct}%` }} />
           </div>
           <div className="mt-1 text-xs text-muted">{goalText ?? `Meta ${goal}`} · {pct}%</div>
         </div>

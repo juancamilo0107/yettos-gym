@@ -47,7 +47,7 @@ export default function LoginPage() {
           <FullLogo width={200} />
           <p className="mt-2 text-center text-xs tracking-[0.3em] text-muted uppercase">Salud y Vida</p>
         </div>
-        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-line bg-card p-6" noValidate>
+        <form onSubmit={submit} className="fx glass space-y-4 rounded-2xl p-6" noValidate>
           <h1 className="font-display text-2xl font-bold tracking-wide text-silver uppercase">Iniciar sesión</h1>
           <Field label="Usuario">
             <Input value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="tu usuario o correo" autoFocus />

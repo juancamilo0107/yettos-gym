@@ -4,9 +4,9 @@ import { Icon } from './Icon'
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'whatsapp'
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-accent text-[#1a1006] hover:bg-accent-hover font-semibold',
-  secondary: 'border border-line bg-card-2 text-silver hover:border-muted',
-  ghost: 'text-muted hover:text-silver hover:bg-card-2',
+  primary: 'btn-neon text-[#1a0d02] font-semibold',
+  secondary: 'border border-white/10 bg-white/[0.04] text-silver hover:border-accent/50 hover:bg-accent/[0.06] hover:text-white',
+  ghost: 'text-muted hover:text-silver hover:bg-white/[0.06]',
   danger: 'border border-danger/40 text-danger hover:bg-danger/10',
   whatsapp: 'bg-whatsapp text-[#04210f] hover:brightness-110 font-semibold',
 }
@@ -23,7 +23,7 @@ export function Button({
     <button
       {...rest}
       disabled={disabled || loading}
-      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm transition duration-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
     >
       {loading && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
       {children}
@@ -33,7 +33,7 @@ export function Button({
 
 export function Card({ title, actions, children, className = '' }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-line bg-card p-4 sm:p-5 ${className}`}>
+    <section className={`fx glass rounded-2xl p-4 sm:p-5 ${className}`}>
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           {title && <h2 className="font-display text-lg font-semibold tracking-wide text-silver uppercase">{title}</h2>}
@@ -49,7 +49,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="font-display text-3xl font-bold tracking-wide text-silver uppercase">{title}</h1>
+        <h1 className="title-glow font-display text-3xl font-bold tracking-wide uppercase sm:text-4xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -69,7 +69,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 }
 
 const inputCls =
-  'w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-[#e6e8ec] placeholder:text-muted/60 focus:border-accent focus:outline-none disabled:opacity-60'
+  'w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-[#e6e8ec] placeholder:text-muted/60 transition focus:border-accent focus:bg-black/40 focus:shadow-[0_0_0_3px_rgb(255_138_43/0.15)] focus:outline-none disabled:opacity-60'
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputCls} min-h-10 ${props.className ?? ''}`} />
@@ -128,8 +128,8 @@ export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'acce
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-card p-5 sm:rounded-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="glass max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-card/95 p-5 sm:rounded-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-xl font-semibold tracking-wide text-silver uppercase">{title}</h2>
           <button onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-card-2 hover:text-silver" aria-label="Cerrar">

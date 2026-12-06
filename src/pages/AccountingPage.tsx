@@ -134,7 +134,7 @@ export default function AccountingPage() {
 
 function Stat({ label, value, tone = 'text-silver' }: { label: string; value: ReactNode; tone?: string }) {
   return (
-    <div className="rounded-xl border border-line bg-card p-4">
+    <div className="fx glass rounded-2xl p-4">
       <div className="text-xs tracking-wide text-muted uppercase">{label}</div>
       <div className={`mt-1 font-display text-2xl font-bold sm:text-3xl ${tone}`}>{value}</div>
     </div>

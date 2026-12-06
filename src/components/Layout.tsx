@@ -29,7 +29,7 @@ export function Layout() {
           onClick={() => setOpen(false)}
           className={({ isActive }) =>
             `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition ${
-              isActive ? 'bg-accent/10 font-semibold text-accent' : 'text-muted hover:bg-card-2 hover:text-silver'
+              isActive ? 'nav-active font-semibold text-accent' : 'text-muted hover:bg-white/[0.05] hover:text-silver'
             }`
           }
         >
@@ -53,7 +53,7 @@ export function Layout() {
   return (
     <div className="min-h-screen lg:flex">
       {/* Barra lateral en computador */}
-      <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-card p-4 lg:flex">
+      <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-white/[0.06] bg-card/60 p-4 backdrop-blur-xl lg:flex">
         <div className="mb-6 shrink-0 px-1">
           <Brand />
         </div>
@@ -62,7 +62,7 @@ export function Layout() {
       </aside>
 
       {/* Barra superior en tablet y celular */}
-      <header className="no-print sticky top-0 z-40 flex items-center justify-between border-b border-line bg-card/95 px-4 py-3 backdrop-blur lg:hidden">
+      <header className="no-print sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.06] bg-bg/70 px-4 py-3 backdrop-blur-xl lg:hidden">
         <Brand compact />
         <button onClick={() => setOpen(true)} className="rounded-lg p-2 text-silver hover:bg-card-2" aria-label="Abrir menú">
           <Icon name="menu" className="h-6 w-6" />
@@ -70,8 +70,8 @@ export function Layout() {
       </header>
 
       {open && (
-        <div className="no-print fixed inset-0 z-50 bg-black/60 lg:hidden" onClick={() => setOpen(false)}>
-          <div className="flex h-dvh w-72 max-w-[85vw] flex-col border-r border-line bg-card p-4" onClick={(e) => e.stopPropagation()}>
+        <div className="no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)}>
+          <div className="flex h-dvh w-72 max-w-[85vw] flex-col border-r border-white/[0.08] bg-card/90 p-4 backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4 flex shrink-0 items-center justify-between">
               <Brand compact />
               <button onClick={() => setOpen(false)} className="rounded-lg p-2 text-muted hover:bg-card-2" aria-label="Cerrar menú">
