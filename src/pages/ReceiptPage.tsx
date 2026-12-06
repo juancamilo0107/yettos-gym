@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Alert, Button, Spinner } from '../components/ui'
 import { Icon } from '../components/Icon'
@@ -21,6 +21,30 @@ export default function ReceiptPage() {
   const { id } = useParams()
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
+  const receiptRef = useRef<HTMLElement>(null)
+  const [image, setImage] = useState<File | null>(null)
+  const [imageFailed, setImageFailed] = useState(false)
+  const [shareMsg, setShareMsg] = useState('')
+
+  // La imagen se prepara apenas carga el comprobante: el celular solo deja compartir
+  // si se hace justo al tocar el botón, sin esperas.
+  useEffect(() => {
+    if (!data || !receiptRef.current) return
+    let cancel = false
+    const node = receiptRef.current
+    ;(async () => {
+      try {
+        await document.fonts.ready
+        const { toBlob } = await import('html-to-image')
+        const blob = await toBlob(node, { pixelRatio: 2, backgroundColor: '#10141c', cacheBust: true })
+        if (blob && !cancel) setImage(new File([blob], `comprobante-${data.sale.receipt_no}.png`, { type: 'image/png' }))
+      } catch {
+        // Si falla, queda el envío como texto.
+        if (!cancel) setImageFailed(true)
+      }
+    })()
+    return () => { cancel = true }
+  }, [data])
 
   useEffect(() => {
     ;(async () => {
@@ -77,6 +101,30 @@ export default function ReceiptPage() {
   ].filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== '')).join('\n')
 
   const waLink = member?.phone ? `https://wa.me/57${member.phone}?text=${encodeURIComponent(text)}` : null
+  const caption = `Hola${member ? ` ${member.first_names.split(' ')[0]}` : ''}, te envío tu comprobante #${sale.receipt_no} de ${gym.name}. ¡Gracias! 💪`
+
+  async function sendImage() {
+    if (!image) return
+    setShareMsg('')
+    // En el celular abre el menú de compartir: se escoge WhatsApp y el chat del usuario.
+    if (navigator.canShare?.({ files: [image] })) {
+      try {
+        await navigator.share({ files: [image], text: caption })
+      } catch {
+        // El usuario cerró el menú de compartir.
+      }
+      return
+    }
+    // En computador: se descarga la imagen y se abre el chat para adjuntarla.
+    const url = URL.createObjectURL(image)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = image.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+    if (member?.phone) window.open(`https://wa.me/57${member.phone}?text=${encodeURIComponent(caption)}`, '_blank', 'noopener')
+    setShareMsg('La imagen se descargó. Adjúntala en el chat de WhatsApp que se abrió (clip 📎 o arrastrándola).')
+  }
 
   return (
     <>
@@ -92,11 +140,13 @@ export default function ReceiptPage() {
         )}
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
-          {waLink && <a href={waLink} target="_blank" rel="noreferrer"><Button variant="whatsapp">Enviar por WhatsApp</Button></a>}
+          {waLink && <a href={waLink} target="_blank" rel="noreferrer"><Button variant="secondary">Enviar como texto</Button></a>}
+          {!imageFailed && <Button variant="whatsapp" onClick={sendImage} loading={!image}>Enviar imagen por WhatsApp</Button>}
         </div>
       </div>
+      {shareMsg && <div className="no-print mx-auto mb-4 max-w-md"><Alert kind="info">{shareMsg}</Alert></div>}
 
-      <article className="mx-auto max-w-md rounded-xl border border-line bg-card p-6 text-sm print:max-w-none print:border-0 print:bg-white print:p-0 print:text-black">
+      <article ref={receiptRef} className="mx-auto max-w-md rounded-xl border border-line bg-card p-6 text-sm print:max-w-none print:border-0 print:bg-white print:p-0 print:text-black">
         <header className="text-center">
           <div className="print:hidden"><FullLogo width={120} /></div>
           <div className="mt-2 font-display text-2xl font-bold tracking-wide uppercase">{gym.name}</div>
