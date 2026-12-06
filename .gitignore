@@ -10,3 +10,4 @@ supabase/.branches
 *.sql.gz
 respaldos/
 .DS_Store
+tsconfig.tsbuildinfo
