@@ -14,7 +14,9 @@ export function fillTemplate(template: string, d: ReminderData, methods: Payment
     .filter((m) => m.active)
     .map((m) => `• ${m.name}${m.details ? `: ${m.details}` : ''}`)
     .join('\n')
-  return template
+  // Si no se conoce el valor (planes que ya no existen), se quita la línea del valor.
+  const base = d.price ? template : template.split('\n').filter((l) => !l.includes('{valor}')).join('\n')
+  return base
     .replaceAll('{nombre}', d.firstName)
     .replaceAll('{plan}', d.plan)
     .replaceAll('{fecha_vencimiento}', formatDate(d.dueDate))
