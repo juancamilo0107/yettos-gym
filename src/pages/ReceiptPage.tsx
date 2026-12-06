@@ -25,6 +25,7 @@ export default function ReceiptPage() {
   const [image, setImage] = useState<File | null>(null)
   const [imageFailed, setImageFailed] = useState(false)
   const [shareMsg, setShareMsg] = useState('')
+  const [chatLink, setChatLink] = useState<string | null>(null)
 
   // La imagen se prepara apenas carga el comprobante: el celular solo deja compartir
   // si se hace justo al tocar el botón, sin esperas.
@@ -101,29 +102,47 @@ export default function ReceiptPage() {
   ].filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== '')).join('\n')
 
   const waLink = member?.phone ? `https://wa.me/57${member.phone}?text=${encodeURIComponent(text)}` : null
-  const caption = `Hola${member ? ` ${member.first_names.split(' ')[0]}` : ''}, te envío tu comprobante #${sale.receipt_no} de ${gym.name}. ¡Gracias! 💪`
+  const chatUrl = member?.phone ? `https://wa.me/57${member.phone}` : null
+
+  async function copyImage(file: File) {
+    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })])
+      return true
+    } catch {
+      return false
+    }
+  }
 
   async function sendImage() {
     if (!image) return
     setShareMsg('')
-    // En el celular abre el menú de compartir: se escoge WhatsApp y el chat del usuario.
+    setChatLink(null)
+    // Con celular registrado: se copia la imagen y se abre el chat de esa persona; allá solo se pega.
+    if (chatUrl && (await copyImage(image))) {
+      const win = window.open(chatUrl, '_blank')
+      if (!win) setChatLink(chatUrl)
+      setShareMsg('La imagen quedó copiada. En el chat mantén presionado el campo de mensaje, toca "Pegar" y envía.')
+      return
+    }
+    // Sin celular o sin permiso para copiar: menú de compartir del teléfono.
     if (navigator.canShare?.({ files: [image] })) {
       try {
-        await navigator.share({ files: [image], text: caption })
+        await navigator.share({ files: [image] })
       } catch {
         // El usuario cerró el menú de compartir.
       }
       return
     }
-    // En computador: se descarga la imagen y se abre el chat para adjuntarla.
+    // Último recurso (computador sin portapapeles): se descarga la imagen.
     const url = URL.createObjectURL(image)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = image.name
-    a.click()
+    const link = document.createElement('a')
+    link.href = url
+    link.download = image.name
+    link.click()
     setTimeout(() => URL.revokeObjectURL(url), 5000)
-    if (member?.phone) window.open(`https://wa.me/57${member.phone}?text=${encodeURIComponent(caption)}`, '_blank', 'noopener')
-    setShareMsg('La imagen se descargó. Adjúntala en el chat de WhatsApp que se abrió (clip 📎 o arrastrándola).')
+    if (chatUrl) setChatLink(chatUrl)
+    setShareMsg('La imagen se descargó. Adjúntala en el chat de WhatsApp con el clip 📎.')
   }
 
   return (
@@ -144,7 +163,12 @@ export default function ReceiptPage() {
           {!imageFailed && <Button variant="whatsapp" onClick={sendImage} loading={!image}>Enviar imagen por WhatsApp</Button>}
         </div>
       </div>
-      {shareMsg && <div className="no-print mx-auto mb-4 max-w-md"><Alert kind="info">{shareMsg}</Alert></div>}
+      {shareMsg && (
+        <div className="no-print mx-auto mb-4 max-w-md space-y-2">
+          <Alert kind="info">{shareMsg}</Alert>
+          {chatLink && <a href={chatLink} target="_blank" rel="noreferrer" className="block"><Button variant="whatsapp" className="w-full">Abrir chat de {member?.first_names.split(' ')[0]}</Button></a>}
+        </div>
+      )}
 
       <article ref={receiptRef} className="mx-auto max-w-md rounded-xl border border-line bg-card p-6 text-sm print:max-w-none print:border-0 print:bg-white print:p-0 print:text-black">
         <header className="text-center">
