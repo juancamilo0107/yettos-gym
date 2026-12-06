@@ -64,7 +64,7 @@ export default function TrainersPage() {
     <>
       <PageHeader title="Entrenadores" subtitle="Tarifas por hora, turnos y liquidación." />
       {trainers.length === 0 ? (
-        <Card><p className="text-sm text-muted">Todavía no hay usuarios con rol Entrenador. Créalos en Usuarios y vuelve aquí para asignarles PIN y tarifa.</p></Card>
+        <Card><p className="text-sm text-muted">Todavía no hay personas con rol Entrenador. Créalos en Personal y vuelve aquí para asignarles PIN y tarifa.</p></Card>
       ) : (
         <>
           <div className="mb-5 flex flex-wrap gap-2" role="tablist">

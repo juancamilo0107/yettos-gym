@@ -29,7 +29,7 @@ export function dueLabel(due: string, today: string) {
   return `Venció hace ${-d} días`
 }
 
-/** Tabla de socios por vencimiento con botones de Renovar y WhatsApp. */
+/** Tabla de usuarios por vencimiento con botones de Renovar y WhatsApp. */
 export function DueList({ members, today, emptyText }: { members: MemberSummary[]; today: string; emptyText: string }) {
   const { profile } = useAuth()
   const navigate = useNavigate()

@@ -62,7 +62,7 @@ export default function ReceiptPage() {
     `*${gym.name}* · ${gym.slogan}`,
     `Comprobante interno #${sale.receipt_no} (no es factura)`,
     `Fecha: ${formatDateTime(sale.created_at)}`,
-    member ? `Socio: ${joinParts([`${member.first_names} ${member.last_names}`.trim(), docText(member)])}` : '',
+    member ? `Usuario: ${joinParts([`${member.first_names} ${member.last_names}`.trim(), docText(member)])}` : '',
     '',
     ...items.map((i) => `${i.description}${i.quantity > 1 ? ` × ${i.quantity}` : ''}: ${formatMoney(i.line_total)}`),
     Number(sale.promotion_discount) > 0 ? `Promoción ${sale.promotion_name}: -${formatMoney(sale.promotion_discount)}` : '',

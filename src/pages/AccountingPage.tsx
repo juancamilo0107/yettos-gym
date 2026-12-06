@@ -126,7 +126,7 @@ export default function AccountingPage() {
             </table>
           </div>
         )}
-        <p className="mt-3 text-xs text-muted">Activos: socios con membresía vigente al cierre del mes (o hoy, en el mes actual). La línea blanca marca la meta de ingresos.</p>
+        <p className="mt-3 text-xs text-muted">Activos: usuarios con membresía vigente al cierre del mes (o hoy, en el mes actual). La línea blanca marca la meta de ingresos.</p>
       </Card>
     </>
   )

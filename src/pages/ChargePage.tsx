@@ -125,6 +125,9 @@ export default function ChargePage() {
     setCart((c) => ({ ...c, [pid]: Math.max(0, Math.min(999, q)) }))
   }
 
+  // Ya pagó un periodo que todavía no ha empezado a correr o que no ha vencido.
+  const alreadyPaid = Boolean(plan && !plan.is_day_pass && member?.due_date && today && member.due_date > today)
+
   async function submit(e: FormEvent, approvedId?: string, stockAuthId?: string) {
     e?.preventDefault()
     if (busy) return
@@ -139,7 +142,11 @@ export default function ChargePage() {
       .filter((r) => Number(r.amount) > 0)
       .map((r) => ({ payment_method_id: r.methodId, amount: Number(r.amount) }))
     if (paid > total) return setError('Lo pagado no puede ser mayor que el total.')
-    if (!id && paid < total) return setError('Una venta sin socio se paga completa.')
+    if (!id && paid < total) return setError('Una venta sin usuario se paga completa.')
+    // Evita cobrar dos veces: si ya tiene el mes pagado, se pide confirmar.
+    if (!approvedId && !stockAuthId && alreadyPaid && preview && !window.confirm(
+      `${member?.first_names} ya tiene pago hasta el ${formatDate(member!.due_date!)}.\n\nSi cobras de nuevo, este pago cubre del ${formatDate(preview.start_date)} al ${formatDate(preview.due_date)}.\n\n¿Cobrar de todos modos?`,
+    )) return
     const items: Record<string, unknown>[] = []
     if (plan) items.push({ plan_id: plan.id, quantity })
     for (const c of cartItems) items.push({ product_id: c.product.id, quantity: c.qty })
@@ -183,7 +190,7 @@ export default function ChargePage() {
           <PageHeader title="Cobrar" subtitle={joinParts([`${member.first_names} ${member.last_names}`.trim(), docText(member)])} />
         </>
       ) : (
-        <PageHeader title="Vender" subtitle="Venta de productos o servicios sin socio. Para cobrar un plan, entra por la ficha del socio." />
+        <PageHeader title="Vender" subtitle="Venta de productos o servicios sin usuario. Para cobrar un plan, entra por la ficha del usuario." />
       )}
 
       <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[1fr_22rem]" noValidate>
@@ -233,6 +240,11 @@ export default function ChargePage() {
                 <div className="text-silver">
                   Desde <strong>{formatDate(preview.start_date)}</strong> · Vuelve a pagar el <strong>{formatDate(preview.due_date)}</strong>
                 </div>
+                {alreadyPaid && member?.due_date && (
+                  <div className="mt-2 rounded-md border border-accent/40 bg-accent/10 px-2 py-1.5 text-xs text-orange-100">
+                    Ojo: ya tiene pago hasta el <strong>{formatDate(member.due_date)}</strong>. Este cobro sería un mes adicional.
+                  </div>
+                )}
                 {plan?.is_day_pass ? <div className="mt-1 text-xs text-muted">Vale solo por hoy.</div> : renewalNote && <div className="mt-1 text-xs text-muted">{renewalNote}</div>}
               </div>
             )}
@@ -297,7 +309,7 @@ export default function ChargePage() {
                   )}
                 </div>
               ))}
-              <p className="text-xs text-muted">{member ? 'Si paga solo una parte, el resto queda como saldo pendiente. Puede entrenar con saldo.' : 'Una venta sin socio se paga completa.'}</p>
+              <p className="text-xs text-muted">{member ? 'Si paga solo una parte, el resto queda como saldo pendiente. Puede entrenar con saldo.' : 'Una venta sin usuario se paga completa.'}</p>
             </div>
           </Card>
         </div>

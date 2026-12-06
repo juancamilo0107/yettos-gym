@@ -54,7 +54,7 @@ export default function DuesPage() {
       key: 'expired',
       label: 'Vencidos',
       test: (due) => due < today && (expiredRange === 'all' || due >= addDays(today, -Number(expiredRange))),
-      empty: 'No hay socios vencidos en ese rango.',
+      empty: 'No hay usuarios vencidos en ese rango.',
     })
     return list
   }, [today, days, expiredRange])

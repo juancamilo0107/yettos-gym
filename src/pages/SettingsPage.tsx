@@ -173,7 +173,7 @@ function RemindersGoalsCard({ settings, onSaved }: { settings: GymSettings; onSa
     }
     const uniq = [...new Set(nums)].sort((a, b) => b - a)
     const m = members.trim() === '' ? null : Number(members)
-    if (m !== null && (!Number.isInteger(m) || m < 0)) return s.setError('La meta de socios debe ser un número entero.')
+    if (m !== null && (!Number.isInteger(m) || m < 0)) return s.setError('La meta de usuarios debe ser un número entero.')
     const inc = income.trim() === '' ? null : parseMoneyInput(income)
     const wa = ownerWa.replace(/\D/g, '')
     if (wa && wa.length !== 10) return s.setError('El WhatsApp del Dueño debe tener 10 dígitos.')
@@ -192,7 +192,7 @@ function RemindersGoalsCard({ settings, onSaved }: { settings: GymSettings; onSa
         <Field label="Días de recordatorio antes del vencimiento" hint="0 = el mismo día que vence. Ej.: 3, 2, 0">
           <Input value={days} onChange={(e) => setDays(e.target.value)} inputMode="numeric" />
         </Field>
-        <Field label="Meta de socios activos">
+        <Field label="Meta de usuarios activos">
           <Input value={members} onChange={(e) => setMembers(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="Sin meta" />
         </Field>
         <Field label="Meta de ingresos del mes" hint="Déjala vacía si aún no hay meta.">
@@ -209,7 +209,7 @@ function RemindersGoalsCard({ settings, onSaved }: { settings: GymSettings; onSa
         <Field label="WhatsApp del Dueño" hint="Para avisarle cuando Recepción pide una autorización. 10 dígitos.">
           <Input value={ownerWa} onChange={(e) => setOwnerWa(e.target.value.replace(/\D/g, '').slice(0, 10))} inputMode="tel" />
         </Field>
-        <Field label="Máximo de días congelados por socio al año">
+        <Field label="Máximo de días congelados por usuario al año">
           <Input value={freezeMax} onChange={(e) => setFreezeMax(e.target.value.replace(/\D/g, ''))} inputMode="numeric" />
         </Field>
         <Feedback error={s.error} ok={s.ok} />
@@ -246,9 +246,9 @@ function TemplateCard({ settings, methods, onSaved }: { settings: GymSettings; m
     })
   }
 
-  // Vista previa con valores de muestra (no son datos de socios).
+  // Vista previa con valores de muestra (no son datos de usuarios).
   const preview = text
-    .replaceAll('{nombre}', 'Nombre del socio')
+    .replaceAll('{nombre}', 'Nombre del usuario')
     .replaceAll('{plan}', 'Mensualidad sin asesoría')
     .replaceAll('{fecha_vencimiento}', formatDate('2026-01-10'))
     .replaceAll('{valor}', formatMoney(60000))
@@ -404,10 +404,10 @@ function CustomFieldsCard() {
   }
 
   return (
-    <Card title="Campos extra de los socios" actions={<Button variant="secondary" onClick={() => setEditing('new')}><Icon name="plus" className="h-4 w-4" /> Agregar</Button>}>
+    <Card title="Campos extra de los usuarios" actions={<Button variant="secondary" onClick={() => setEditing('new')}><Icon name="plus" className="h-4 w-4" /> Agregar</Button>}>
       {error && <div className="mb-3"><Alert>{error}</Alert></div>}
       {fields.length === 0 ? (
-        <p className="text-sm text-muted">No hay campos extra. Agrega los datos adicionales que quieras pedir a los socios (por ejemplo, EPS u objetivo).</p>
+        <p className="text-sm text-muted">No hay campos extra. Agrega los datos adicionales que quieras pedir a los usuarios (por ejemplo, EPS u objetivo).</p>
       ) : (
         <ul className="divide-y divide-line/60">
           {fields.map((f) => (

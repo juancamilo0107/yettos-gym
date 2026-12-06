@@ -8,7 +8,7 @@ export interface ReminderData {
   price: string | null
 }
 
-/** Llena la plantilla de recordatorio con los datos del socio. */
+/** Llena la plantilla de recordatorio con los datos del usuario. */
 export function fillTemplate(template: string, d: ReminderData, methods: PaymentMethod[]): string {
   const medios = methods
     .filter((m) => m.active)

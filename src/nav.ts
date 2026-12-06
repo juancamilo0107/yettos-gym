@@ -14,7 +14,7 @@ const FRONT_DESK: Role[] = ['owner', 'admin', 'reception']
 // Menú según el rol. Las secciones de las siguientes fases se agregan aquí a medida que se construyen.
 export const NAV: NavItem[] = [
   { to: '/', label: 'Inicio', icon: 'home', roles: ALL },
-  { to: '/socios', label: 'Socios', icon: 'members', roles: ALL },
+  { to: '/socios', label: 'Usuarios', icon: 'members', roles: ALL },
   { to: '/asistencia', label: 'Asistencia', icon: 'checkin', roles: ALL },
   { to: '/turnos', label: 'Turnos', icon: 'clock', roles: ALL },
   { to: '/vencimientos', label: 'Vencimientos', icon: 'calendar', roles: ALL },
@@ -28,7 +28,7 @@ export const NAV: NavItem[] = [
   { to: '/reportes', label: 'Reportes', icon: 'file', roles: MANAGERS },
   { to: '/entrenadores', label: 'Entrenadores', icon: 'dumbbell', roles: MANAGERS },
   { to: '/promociones', label: 'Promociones', icon: 'tag', roles: MANAGERS },
-  { to: '/usuarios', label: 'Usuarios', icon: 'users', roles: MANAGERS },
+  { to: '/usuarios', label: 'Personal', icon: 'users', roles: MANAGERS },
   { to: '/configuracion', label: 'Configuración', icon: 'settings', roles: MANAGERS },
   { to: '/cuenta', label: 'Mi cuenta', icon: 'user', roles: ALL },
 ]

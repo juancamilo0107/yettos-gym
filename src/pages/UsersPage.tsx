@@ -51,11 +51,11 @@ export default function UsersPage() {
   return (
     <>
       <PageHeader
-        title="Usuarios"
-        subtitle="Cada persona entra con su propio usuario. Los usuarios no se borran: se desactivan."
+        title="Personal"
+        subtitle="Cada persona del equipo entra con su propio usuario. No se borran: se desactivan."
         actions={
           <Button onClick={() => { setNotice(''); setDialog({ kind: 'create' }) }}>
-            <Icon name="plus" className="h-4 w-4" /> Nuevo usuario
+            <Icon name="plus" className="h-4 w-4" /> Agregar persona
           </Button>
         }
       />
@@ -153,7 +153,7 @@ function CreateDialog({ roles, onClose, onDone }: DialogProps & { roles: Role[] 
   }
 
   return (
-    <Modal title="Nuevo usuario" onClose={onClose}>
+    <Modal title="Agregar persona" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label="Nombre completo">
           <Input value={fullName} onChange={(e) => setFullName(e.target.value)} autoFocus />
@@ -172,7 +172,7 @@ function CreateDialog({ roles, onClose, onDone }: DialogProps & { roles: Role[] 
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" loading={busy}>Crear usuario</Button>
+          <Button type="submit" loading={busy}>Crear acceso</Button>
         </div>
       </form>
     </Modal>
@@ -202,7 +202,7 @@ function EditDialog({ user, roles, onClose, onDone }: DialogProps & { user: Prof
   }
 
   return (
-    <Modal title="Editar usuario" onClose={onClose}>
+    <Modal title="Editar persona" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label="Nombre completo">
           <Input value={fullName} onChange={(e) => setFullName(e.target.value)} />
@@ -279,7 +279,7 @@ function ToggleDialog({ user, onClose, onDone }: DialogProps & { user: Profile }
   }
 
   return (
-    <Modal title={activate ? 'Activar usuario' : 'Desactivar usuario'} onClose={onClose}>
+    <Modal title={activate ? 'Activar acceso' : 'Desactivar acceso'} onClose={onClose}>
       <div className="space-y-4">
         <p className="text-sm text-muted">
           {activate

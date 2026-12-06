@@ -148,7 +148,7 @@ function PlanDialog({ plan, onClose, onSaved }: { plan: Plan | null; onClose: ()
         </label>
         <label className="flex items-start gap-2 text-sm text-silver">
           <input type="checkbox" checked={dayPass} onChange={(e) => setDayPass(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#E08A3C]" />
-          <span>Pase del día <span className="block text-xs text-muted">No genera recordatorios ni cuenta como socio activo.</span></span>
+          <span>Pase del día <span className="block text-xs text-muted">No genera recordatorios ni cuenta como usuario activo.</span></span>
         </label>
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2">

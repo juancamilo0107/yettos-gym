@@ -114,7 +114,7 @@ export default function MemberFormPage() {
     setBusy(false)
     if (res.error) {
       if (/members_doc_unique|duplicate key/i.test(res.error.message)) {
-        return setError('Ya existe un socio con ese tipo y número de documento. Búscalo en la lista de socios.')
+        return setError('Ya existe un usuario con ese tipo y número de documento. Búscalo en la lista de usuarios.')
       }
       return setError(errorMessage(res.error))
     }
@@ -126,7 +126,7 @@ export default function MemberFormPage() {
       <Link to={id ? `/socios/${id}` : '/socios'} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-silver">
         <Icon name="back" className="h-4 w-4" /> Volver
       </Link>
-      <PageHeader title={id ? 'Editar socio' : 'Nuevo socio'} />
+      <PageHeader title={id ? 'Editar usuario' : 'Nuevo usuario'} />
       <form onSubmit={submit} className="space-y-5" noValidate>
         <Card title="Datos personales">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -168,7 +168,7 @@ export default function MemberFormPage() {
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => navigate(id ? `/socios/${id}` : '/socios')}>Cancelar</Button>
-          <Button type="submit" loading={busy}>{id ? 'Guardar cambios' : 'Registrar socio'}</Button>
+          <Button type="submit" loading={busy}>{id ? 'Guardar cambios' : 'Registrar usuario'}</Button>
         </div>
       </form>
     </>

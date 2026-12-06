@@ -48,7 +48,7 @@ export default function ProductsPage() {
         title="Productos e inventario"
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate('/vender')}>Vender sin socio</Button>
+            <Button variant="secondary" onClick={() => navigate('/vender')}>Vender sin usuario</Button>
             {manager && <Button onClick={() => setEditing('new')}><Icon name="plus" className="h-4 w-4" /> Nuevo</Button>}
           </>
         }

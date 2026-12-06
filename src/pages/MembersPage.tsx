@@ -56,9 +56,9 @@ export default function MembersPage() {
   return (
     <>
       <PageHeader
-        title="Socios"
+        title="Usuarios"
         actions={frontDesk && (
-          <Button onClick={() => navigate('/socios/nuevo')}><Icon name="plus" className="h-4 w-4" /> Nuevo socio</Button>
+          <Button onClick={() => navigate('/socios/nuevo')}><Icon name="plus" className="h-4 w-4" /> Nuevo usuario</Button>
         )}
       />
       <div className="relative mb-4">
@@ -69,7 +69,7 @@ export default function MembersPage() {
           placeholder="Buscar por nombre o documento"
           className="min-h-12 pl-10 text-base"
           autoFocus
-          aria-label="Buscar socio"
+          aria-label="Buscar usuario"
         />
       </div>
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
@@ -78,7 +78,7 @@ export default function MembersPage() {
           <Spinner />
         ) : members.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted">
-            {query ? 'No hay socios que coincidan con la búsqueda.' : 'Todavía no hay socios registrados.'}
+            {query ? 'No hay usuarios que coincidan con la búsqueda.' : 'Todavía no hay usuarios registrados.'}
           </p>
         ) : (
           <ul className="-my-2 divide-y divide-line/60">

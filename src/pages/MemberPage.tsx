@@ -60,7 +60,7 @@ export default function MemberPage() {
   useEffect(() => {
     supabase.from('members').select('*').eq('id', id!).maybeSingle().then(({ data, error }) => {
       if (error) setError(errorMessage(error))
-      else if (!data) setError('No se encontró el socio.')
+      else if (!data) setError('No se encontró el usuario.')
       else setMember(data as Member)
     })
     supabase.from('member_custom_fields').select('*').order('sort_order').order('label')
@@ -80,7 +80,7 @@ export default function MemberPage() {
   return (
     <>
       <Link to="/socios" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-silver">
-        <Icon name="back" className="h-4 w-4" /> Socios
+        <Icon name="back" className="h-4 w-4" /> Usuarios
       </Link>
       <PageHeader
         title={`${member.first_names} ${member.last_names}`}

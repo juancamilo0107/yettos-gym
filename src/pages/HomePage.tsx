@@ -85,7 +85,7 @@ export default function HomePage() {
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Socios activos" value={stats.active_members} to="/socios" goal={stats.active_goal} />
+        <Stat label="Usuarios activos" value={stats.active_members} to="/socios" goal={stats.active_goal} />
         <Stat label="Vencen hoy" value={stats.due_today} to="/vencimientos" tone={stats.due_today > 0 ? 'accent' : undefined} />
         <Stat label={`Próximos ${stats.due_soon_days} días`} value={stats.due_soon} to="/vencimientos" />
         <Stat label="Vencidos" value={stats.expired} to="/vencimientos" tone={stats.expired > 0 ? 'danger' : undefined} />
@@ -106,7 +106,7 @@ export default function HomePage() {
             label="Saldos pendientes"
             value={formatMoney(stats.pending_balance ?? 0)}
             tone={Number(stats.pending_balance) > 0 ? 'danger' : undefined}
-            note={`${stats.members_with_balance ?? 0} socios deben`}
+            note={`${stats.members_with_balance ?? 0} usuarios deben`}
           />
         </div>
       )}

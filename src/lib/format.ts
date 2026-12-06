@@ -75,7 +75,7 @@ export function formatHours(h: number | string | null | undefined): string {
   return `${hh} h${mm ? ` ${mm} min` : ''}`
 }
 
-/** Documento del socio como texto, o vacío si aún no lo tiene. */
+/** Documento del usuario como texto, o vacío si aún no lo tiene. */
 export function docText(m: { doc_type: string | null; doc_number: string | null }): string {
   return m.doc_type && m.doc_number ? `${m.doc_type} ${m.doc_number}` : ''
 }

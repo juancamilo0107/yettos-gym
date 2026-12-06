@@ -77,7 +77,7 @@ export default function ShiftsPage() {
             </Field>
             {msg && <Alert kind={msg.ok ? 'success' : 'error'}>{msg.text}</Alert>}
             <Button type="submit" loading={busy} className="w-full min-h-12 text-base">Marcar</Button>
-            {trainers.length === 0 && <p className="text-xs text-muted">Todavía no hay usuarios con rol Entrenador. Créalos en Usuarios.</p>}
+            {trainers.length === 0 && <p className="text-xs text-muted">Todavía no hay personas con rol Entrenador. Créalos en Personal.</p>}
           </form>
         </Card>
 

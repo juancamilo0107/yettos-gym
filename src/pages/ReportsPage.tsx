@@ -61,7 +61,7 @@ export default function ReportsPage() {
             ...a.expenses_by_category.map((c) => ({ concepto: `Gastos · ${EXPENSE_CATEGORIES[c.category] ?? c.category}`, valor: c.total })),
           ],
         },
-        { name: 'Socios', rows: data.members },
+        { name: 'Usuarios', rows: data.members },
         { name: 'Cobros', rows: data.sales, money: ['subtotal', 'descuento', 'total', 'pagado', 'saldo'] },
         { name: 'Pagos', rows: data.payments, money: ['valor'] },
         { name: 'Caja', rows: data.cash, money: ['base', 'efectivo', 'digital', 'entradas', 'salidas', 'esperado', 'contado', 'diferencia'], datetime: ['apertura', 'cierre'] },
@@ -80,7 +80,7 @@ export default function ReportsPage() {
   if (!today || !from) return <Spinner />
 
   const counts: [string, number][] = data ? [
-    ['Socios (todos)', data.members.length],
+    ['Usuarios (todos)', data.members.length],
     ['Cobros', data.sales.length],
     ['Pagos', data.payments.length],
     ['Turnos de caja', data.cash.length],
@@ -92,7 +92,7 @@ export default function ReportsPage() {
 
   return (
     <>
-      <PageHeader title="Reportes" subtitle="Socios, cobros, caja, inventario, horas de entrenadores, asistencia y contabilidad, en un solo Excel." />
+      <PageHeader title="Reportes" subtitle="Usuarios, cobros, caja, inventario, horas de entrenadores, asistencia y contabilidad, en un solo Excel." />
       <Card>
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-44"><Field label="Desde"><Input type="date" value={from} max={to} onChange={(e) => { setFrom(e.target.value); setData(null) }} /></Field></div>

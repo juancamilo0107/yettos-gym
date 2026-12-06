@@ -81,10 +81,10 @@ export default function AttendancePage() {
 
   return (
     <>
-      <PageHeader title="Asistencia" subtitle="Busca al socio por nombre o documento y registra su entrada." actions={<ExportButton today={today} />} />
+      <PageHeader title="Asistencia" subtitle="Busca al usuario por nombre o documento y registra su entrada." actions={<ExportButton today={today} />} />
       <div className="relative mb-4">
         <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-muted" />
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nombre o documento" className="min-h-12 pl-10 text-base" autoFocus aria-label="Buscar socio" />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nombre o documento" className="min-h-12 pl-10 text-base" autoFocus aria-label="Buscar usuario" />
       </div>
       {results.length > 0 && (
         <Card className="mb-4">
