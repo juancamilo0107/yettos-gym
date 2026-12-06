@@ -4,7 +4,7 @@ import { Alert, Button, Spinner } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { FullLogo } from '../components/Logo'
 import { errorMessage, supabase } from '../lib/supabase'
-import { formatDate, formatDateTime, formatMoney } from '../lib/format'
+import { docText, formatDate, formatDateTime, formatMoney, joinParts } from '../lib/format'
 import type { GymSettings, Member, Membership, Payment, SaleItem, SaleOverview } from '../lib/types'
 
 interface Data {
@@ -62,7 +62,7 @@ export default function ReceiptPage() {
     `*${gym.name}* · ${gym.slogan}`,
     `Comprobante interno #${sale.receipt_no} (no es factura)`,
     `Fecha: ${formatDateTime(sale.created_at)}`,
-    member ? `Socio: ${member.first_names} ${member.last_names} · ${member.doc_type} ${member.doc_number}` : '',
+    member ? `Socio: ${joinParts([`${member.first_names} ${member.last_names}`.trim(), docText(member)])}` : '',
     '',
     ...items.map((i) => `${i.description}${i.quantity > 1 ? ` × ${i.quantity}` : ''}: ${formatMoney(i.line_total)}`),
     Number(sale.promotion_discount) > 0 ? `Promoción ${sale.promotion_name}: -${formatMoney(sale.promotion_discount)}` : '',
@@ -76,7 +76,7 @@ export default function ReceiptPage() {
     voided ? `ANULADO: ${sale.void_reason}` : '',
   ].filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== '')).join('\n')
 
-  const waLink = member ? `https://wa.me/57${member.phone}?text=${encodeURIComponent(text)}` : null
+  const waLink = member?.phone ? `https://wa.me/57${member.phone}?text=${encodeURIComponent(text)}` : null
 
   return (
     <>
@@ -117,7 +117,7 @@ export default function ReceiptPage() {
         {member && (
           <div className="mt-3">
             <div className="text-silver print:text-black">{member.first_names} {member.last_names}</div>
-            <div className="text-xs text-muted print:text-black">{member.doc_type} {member.doc_number} · {member.phone}</div>
+            <div className="text-xs text-muted print:text-black">{joinParts([docText(member), member.phone])}</div>
           </div>
         )}
 

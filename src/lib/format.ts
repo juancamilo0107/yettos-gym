@@ -74,3 +74,13 @@ export function formatHours(h: number | string | null | undefined): string {
   const mm = Math.round((n - hh) * 60)
   return `${hh} h${mm ? ` ${mm} min` : ''}`
 }
+
+/** Documento del socio como texto, o vacío si aún no lo tiene. */
+export function docText(m: { doc_type: string | null; doc_number: string | null }): string {
+  return m.doc_type && m.doc_number ? `${m.doc_type} ${m.doc_number}` : ''
+}
+
+/** Une partes no vacías con un separador. */
+export function joinParts(parts: (string | null | undefined)[], sep = ' · '): string {
+  return parts.filter(Boolean).join(sep)
+}

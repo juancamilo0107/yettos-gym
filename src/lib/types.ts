@@ -93,10 +93,10 @@ export interface Member {
   id: string
   first_names: string
   last_names: string
-  doc_type: DocType
-  doc_number: string
-  phone: string
-  birth_date: string
+  doc_type: DocType | null
+  doc_number: string | null
+  phone: string | null
+  birth_date: string | null
   notes: string
   guardian_name: string
   guardian_doc: string
@@ -112,10 +112,10 @@ export interface MemberSummary {
   id: string
   first_names: string
   last_names: string
-  doc_type: DocType
-  doc_number: string
-  phone: string
-  birth_date: string
+  doc_type: DocType | null
+  doc_number: string | null
+  phone: string | null
+  birth_date: string | null
   guardian_name: string
   current_plan: string | null
   due_date: string | null

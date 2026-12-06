@@ -64,7 +64,7 @@ export default function DuesPage() {
 
   const q = normalizeSearch(query)
   const filtered = (t: Tab) =>
-    members.filter((m) => m.due_date && t.test(m.due_date) && (!q || normalizeSearch(`${m.first_names} ${m.last_names} ${m.doc_number}`).includes(q)))
+    members.filter((m) => m.due_date && t.test(m.due_date) && (!q || normalizeSearch(`${m.first_names} ${m.last_names} ${m.doc_number ?? ''}`).includes(q)))
   const current = tabs.find((t) => t.key === tab) ?? tabs[0]
   const rows = filtered(current)
   if (current.key === 'expired') rows.sort((a, b) => (b.due_date ?? '').localeCompare(a.due_date ?? ''))

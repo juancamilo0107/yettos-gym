@@ -8,7 +8,7 @@ import { AuthorizeDialog } from '../components/AuthorizeDialog'
 import { FreezeDialog } from '../components/FreezeDialog'
 import { Icon } from '../components/Icon'
 import { errorMessage, supabase } from '../lib/supabase'
-import { formatDate, formatDateTime, formatMoney } from '../lib/format'
+import { docText, formatDate, formatDateTime, formatMoney } from '../lib/format'
 import { ageOn, useToday } from '../lib/today'
 import { canEditMembers, isManager } from '../nav'
 import { DOC_TYPES, type CustomField, type Freeze, type Member, type MemberSummary, type Membership, type Payment, type SaleItem, type SaleOverview } from '../lib/types'
@@ -84,7 +84,7 @@ export default function MemberPage() {
       </Link>
       <PageHeader
         title={`${member.first_names} ${member.last_names}`}
-        subtitle={`${member.doc_type} ${member.doc_number}`}
+        subtitle={docText(member) || 'Sin documento registrado'}
         actions={canEditMembers(profile?.role) && (
           <Button variant="secondary" onClick={() => navigate(`/socios/${member.id}/editar`)}>
             <Icon name="edit" className="h-4 w-4" /> Editar
@@ -129,12 +129,12 @@ export default function MemberPage() {
 
         <Card title="Datos" className="lg:col-span-2">
           <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
-            <Item label="Documento">{docLabel} {member.doc_number}</Item>
+            <Item label="Documento">{member.doc_number ? `${docLabel} ${member.doc_number}` : <span className="text-muted">Falta registrar</span>}</Item>
             <Item label="Teléfono">
-              <a href={`tel:${member.phone}`} className="text-silver hover:text-accent">{member.phone}</a>
+              {member.phone ? <a href={`tel:${member.phone}`} className="text-silver hover:text-accent">{member.phone}</a> : <span className="text-muted">Falta registrar</span>}
             </Item>
             <Item label="Fecha de nacimiento">
-              {formatDate(member.birth_date)}{age !== null && <span className="text-muted"> · {age} años</span>}
+              {member.birth_date ? formatDate(member.birth_date) : <span className="text-muted">Falta registrar</span>}{age !== null && <span className="text-muted"> · {age} años</span>}
             </Item>
             <Item label="Registrado">{formatDateTime(member.created_at)}</Item>
             {member.notes && <div className="sm:col-span-2"><Item label="Observaciones"><span className="whitespace-pre-wrap">{member.notes}</span></Item></div>}

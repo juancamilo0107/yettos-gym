@@ -93,7 +93,7 @@ export default function AttendancePage() {
               <li key={m.id} className="flex items-center justify-between gap-3 py-2">
                 <div className="min-w-0">
                   <div className="truncate font-medium text-silver">{m.first_names} {m.last_names}</div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted">{m.doc_number} <MemberStatusBadge status={m.status} /></div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted">{m.doc_number ?? ''} <MemberStatusBadge status={m.status} /></div>
                 </div>
                 <Button className="min-h-11 shrink-0" loading={busy === m.id} onClick={() => checkIn(m)}>Registrar entrada</Button>
               </li>

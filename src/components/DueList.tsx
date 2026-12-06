@@ -80,6 +80,7 @@ export function DueList({ members, today, emptyText }: { members: MemberSummary[
       price: plan?.price ?? null,
     }, ctx.methods)
     // Se abre primero (los navegadores bloquean ventanas abiertas después de esperar).
+    if (!m.phone) return
     window.open(waLink(m.phone, text), '_blank', 'noopener')
     const { data, error } = await supabase
       .from('reminders')
@@ -115,7 +116,7 @@ export function DueList({ members, today, emptyText }: { members: MemberSummary[
                 {frontDesk && (
                   <>
                     <Button variant="secondary" onClick={() => navigate(`/socios/${m.id}/cobrar`)}>Renovar</Button>
-                    <Button variant="whatsapp" onClick={() => sendWhatsApp(m)} disabled={!ctx}>WhatsApp</Button>
+                    <Button variant="whatsapp" onClick={() => sendWhatsApp(m)} disabled={!ctx || !m.phone} title={m.phone ? undefined : 'Sin teléfono registrado'}>WhatsApp</Button>
                   </>
                 )}
               </div>

@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { Alert, Button, Card, Input, PageHeader, Spinner } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { errorMessage, supabase } from '../lib/supabase'
-import { formatDate, formatMoney, normalizeSearch } from '../lib/format'
+import { docText, formatDate, formatMoney, joinParts, normalizeSearch } from '../lib/format'
 import { ageOn, useToday } from '../lib/today'
 import { canEditMembers } from '../nav'
 import type { MemberSummary } from '../lib/types'
@@ -91,7 +91,7 @@ export default function MembersPage() {
                     <div className="min-w-0">
                       <div className="truncate font-medium text-silver">{m.first_names} {m.last_names}</div>
                       <div className="text-xs text-muted">
-                        {m.doc_type} {m.doc_number} · {m.phone}
+                        {joinParts([docText(m), m.phone]) || 'Faltan datos'}
                         {age !== null && <> · {age} años</>}
                       </div>
                     </div>

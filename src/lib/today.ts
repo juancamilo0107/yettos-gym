@@ -21,7 +21,8 @@ export function useToday() {
 }
 
 /** Edad cumplida en años a una fecha dada (ambas en formato AAAA-MM-DD). */
-export function ageOn(birth: string, today: string): number {
+export function ageOn(birth: string | null, today: string): number | null {
+  if (!birth) return null
   const [by, bm, bd] = birth.split('-').map(Number)
   const [ty, tm, td] = today.split('-').map(Number)
   let age = ty - by

@@ -1,0 +1,18 @@
+import { formatDate, formatMoney } from './format';
+/** Llena la plantilla de recordatorio con los datos del socio. */
+export function fillTemplate(template, d, methods) {
+    const medios = methods
+        .filter((m) => m.active)
+        .map((m) => `• ${m.name}${m.details ? `: ${m.details}` : ''}`)
+        .join('\n');
+    return template
+        .replaceAll('{nombre}', d.firstName)
+        .replaceAll('{plan}', d.plan)
+        .replaceAll('{fecha_vencimiento}', formatDate(d.dueDate))
+        .replaceAll('{valor}', d.price ? formatMoney(d.price) : '')
+        .replaceAll('{medios_pago}', medios);
+}
+/** Enlace de WhatsApp para un celular colombiano de 10 dígitos. No envía nada: solo abre el chat. */
+export function waLink(phone, text) {
+    return `https://wa.me/57${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+}

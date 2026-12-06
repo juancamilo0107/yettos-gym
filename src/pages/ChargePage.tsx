@@ -5,7 +5,7 @@ import { Alert, Button, Card, Field, Input, PageHeader, Select, Spinner } from '
 import { Icon } from '../components/Icon'
 import { MemberStatusBadge } from '../components/MemberStatus'
 import { errorMessage, newIdempotencyKey, supabase } from '../lib/supabase'
-import { formatDate, formatMoney, parseMoneyInput, planDuration } from '../lib/format'
+import { docText, formatDate, formatMoney, joinParts, parseMoneyInput, planDuration } from '../lib/format'
 import { isManager } from '../nav'
 import { useToday } from '../lib/today'
 import { AuthorizeDialog } from '../components/AuthorizeDialog'
@@ -177,7 +177,7 @@ export default function ChargePage() {
           <Link to={`/socios/${id}`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-silver">
             <Icon name="back" className="h-4 w-4" /> Volver a la ficha
           </Link>
-          <PageHeader title="Cobrar" subtitle={`${member.first_names} ${member.last_names} · ${member.doc_type} ${member.doc_number}`} />
+          <PageHeader title="Cobrar" subtitle={joinParts([`${member.first_names} ${member.last_names}`.trim(), docText(member)])} />
         </>
       ) : (
         <PageHeader title="Vender" subtitle="Venta de productos o servicios sin socio. Para cobrar un plan, entra por la ficha del socio." />

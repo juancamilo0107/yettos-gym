@@ -47,8 +47,8 @@ export default function MemberFormPage() {
         else {
           const m = data as Member
           setForm({
-            first_names: m.first_names, last_names: m.last_names, doc_type: m.doc_type, doc_number: m.doc_number,
-            phone: m.phone, birth_date: m.birth_date, notes: m.notes, guardian_name: m.guardian_name,
+            first_names: m.first_names, last_names: m.last_names, doc_type: m.doc_type ?? 'CC', doc_number: m.doc_number ?? '',
+            phone: m.phone ?? '', birth_date: m.birth_date ?? '', notes: m.notes, guardian_name: m.guardian_name,
             guardian_doc: m.guardian_doc, guardian_phone: m.guardian_phone, extra: m.extra ?? {},
           })
         }
@@ -81,11 +81,10 @@ export default function MemberFormPage() {
       guardian_phone: form.guardian_phone.replace(/\D/g, ''),
     }
     if (!f.first_names) return setError('Escribe los nombres.')
-    if (!f.last_names) return setError('Escribe los apellidos.')
-    if (!/^[A-Z0-9]{3,20}$/.test(f.doc_number)) return setError('El número de documento debe tener de 3 a 20 letras o números, sin espacios.')
-    if (!/^\d{10}$/.test(f.phone)) return setError('El teléfono debe tener 10 dígitos.')
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.birth_date)) return setError('Escribe la fecha de nacimiento.')
-    if (today && f.birth_date > today) return setError('La fecha de nacimiento no puede ser en el futuro.')
+    if (f.doc_number && !/^[A-Z0-9]{3,20}$/.test(f.doc_number)) return setError('El número de documento debe tener de 3 a 20 letras o números, sin espacios.')
+    if (f.phone && !/^\d{10}$/.test(f.phone)) return setError('El teléfono debe tener 10 dígitos.')
+    if (f.birth_date && !/^\d{4}-\d{2}-\d{2}$/.test(f.birth_date)) return setError('Revisa la fecha de nacimiento.')
+    if (today && f.birth_date && f.birth_date > today) return setError('La fecha de nacimiento no puede ser en el futuro.')
     if (age !== null && age > 110) return setError('Revisa la fecha de nacimiento.')
     if (f.guardian_phone && !/^\d{10}$/.test(f.guardian_phone)) return setError('El teléfono del acudiente debe tener 10 dígitos.')
 
@@ -102,7 +101,13 @@ export default function MemberFormPage() {
     }
 
     setBusy(true)
-    const row = { ...f, extra }
+    const row = {
+      ...f, extra,
+      doc_type: f.doc_number ? f.doc_type : null,
+      doc_number: f.doc_number || null,
+      phone: f.phone || null,
+      birth_date: f.birth_date || null,
+    }
     const res = id
       ? await supabase.from('members').update(row).eq('id', id).select('id').single()
       : await supabase.from('members').insert(row).select('id').single()
@@ -132,9 +137,9 @@ export default function MemberFormPage() {
                 {DOC_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
               </Select>
             </Field>
-            <Field label="Número de documento"><Input value={form.doc_number} onChange={(e) => set('doc_number', e.target.value)} inputMode={form.doc_type === 'PA' || form.doc_type === 'PPT' ? 'text' : 'numeric'} /></Field>
-            <Field label="Teléfono (WhatsApp)" hint="10 dígitos, sin +57."><Input value={form.phone} onChange={(e) => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))} inputMode="tel" /></Field>
-            <Field label="Fecha de nacimiento" hint={age !== null && age >= 0 ? `${age} años` : undefined}>
+            <Field label="Número de documento (opcional por ahora)"><Input value={form.doc_number} onChange={(e) => set('doc_number', e.target.value)} inputMode={form.doc_type === 'PA' || form.doc_type === 'PPT' ? 'text' : 'numeric'} /></Field>
+            <Field label="Teléfono (WhatsApp)" hint="10 dígitos, sin +57. Opcional."><Input value={form.phone} onChange={(e) => set('phone', e.target.value.replace(/\D/g, '').slice(0, 10))} inputMode="tel" /></Field>
+            <Field label="Fecha de nacimiento (opcional)" hint={age !== null && age >= 0 ? `${age} años` : undefined}>
               <Input type="date" value={form.birth_date} onChange={(e) => set('birth_date', e.target.value)} max={today ?? undefined} />
             </Field>
           </div>
