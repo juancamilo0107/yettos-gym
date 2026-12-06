@@ -50,3 +50,13 @@ button {
     display: none !important;
   }
 }
+
+/* Barra de desplazamiento siempre visible en el menú lateral */
+.nav-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent, #f59e0b) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.nav-scroll::-webkit-scrollbar { width: 6px; -webkit-appearance: none; }
+.nav-scroll::-webkit-scrollbar-thumb { background: var(--color-accent, #f59e0b); border-radius: 9999px; }
+.nav-scroll::-webkit-scrollbar-track { background: transparent; }

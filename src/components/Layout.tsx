@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/AuthProvider'
 import { navFor } from '../nav'
@@ -10,6 +10,14 @@ export function Layout() {
   const { profile, signOut } = useAuth()
   const [open, setOpen] = useState(false)
   const items = navFor(profile?.role)
+
+  // Con el menú abierto en el celular, la página de atrás no se mueve.
+  useEffect(() => {
+    if (!open) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [open])
 
   const nav = (
     <nav className="flex flex-col gap-1">
@@ -45,14 +53,12 @@ export function Layout() {
   return (
     <div className="min-h-screen lg:flex">
       {/* Barra lateral en computador */}
-      <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col justify-between border-r border-line bg-card p-4 lg:flex">
-        <div>
-          <div className="mb-6 px-1">
-            <Brand />
-          </div>
-          {nav}
+      <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-card p-4 lg:flex">
+        <div className="mb-6 shrink-0 px-1">
+          <Brand />
         </div>
-        {userBox}
+        <div className="nav-scroll -mr-2 min-h-0 flex-1 overflow-y-auto pr-2">{nav}</div>
+        <div className="shrink-0 pt-4">{userBox}</div>
       </aside>
 
       {/* Barra superior en tablet y celular */}
@@ -65,17 +71,15 @@ export function Layout() {
 
       {open && (
         <div className="no-print fixed inset-0 z-50 bg-black/60 lg:hidden" onClick={() => setOpen(false)}>
-          <div className="flex h-full w-72 max-w-[85vw] flex-col justify-between border-r border-line bg-card p-4" onClick={(e) => e.stopPropagation()}>
-            <div>
-              <div className="mb-6 flex items-center justify-between">
-                <Brand compact />
-                <button onClick={() => setOpen(false)} className="rounded-lg p-2 text-muted hover:bg-card-2" aria-label="Cerrar menú">
-                  <Icon name="close" />
-                </button>
-              </div>
-              {nav}
+          <div className="flex h-dvh w-72 max-w-[85vw] flex-col border-r border-line bg-card p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex shrink-0 items-center justify-between">
+              <Brand compact />
+              <button onClick={() => setOpen(false)} className="rounded-lg p-2 text-muted hover:bg-card-2" aria-label="Cerrar menú">
+                <Icon name="close" />
+              </button>
             </div>
-            {userBox}
+            <div className="nav-scroll -mr-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-2">{nav}</div>
+            <div className="shrink-0 pt-4">{userBox}</div>
           </div>
         </div>
       )}
