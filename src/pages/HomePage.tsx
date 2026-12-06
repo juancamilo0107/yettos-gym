@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider'
-import { Alert, Card, PageHeader, Spinner } from '../components/ui'
+import { Alert, Badge, Card, PageHeader, Spinner } from '../components/ui'
 import { DueList } from '../components/DueList'
 import { errorMessage, supabase } from '../lib/supabase'
 import { formatMoney } from '../lib/format'
 import { canEditMembers, isManager } from '../nav'
-import type { MemberSummary } from '../lib/types'
+import type { MemberSummary, Product } from '../lib/types'
 
 interface Stats {
   today: string
@@ -39,6 +39,7 @@ export default function HomePage() {
   const [error, setError] = useState('')
   const [pendingAuth, setPendingAuth] = useState(0)
   const [cashOpen, setCashOpen] = useState<boolean | null>(null)
+  const [lowStock, setLowStock] = useState<Product[] | null>(null)
 
   useEffect(() => {
     if (isManager(profile?.role)) {
@@ -47,6 +48,8 @@ export default function HomePage() {
     }
     if (canEditMembers(profile?.role)) {
       supabase.from('cash_sessions').select('id').eq('status', 'open').maybeSingle().then(({ data }) => setCashOpen(Boolean(data)))
+      supabase.from('products').select('*').eq('active', true).eq('is_service', false).order('stock').order('name')
+        .then(({ data }) => setLowStock(((data as Product[]) ?? []).filter((p) => p.stock <= p.min_stock)))
     }
     ;(async () => {
       const { data, error } = await supabase.rpc('dashboard_stats')
@@ -109,6 +112,37 @@ export default function HomePage() {
             note={`${stats.members_with_balance ?? 0} usuarios deben`}
           />
         </div>
+      )}
+
+      {frontDesk && lowStock && (
+        <Card
+          title="Inventario"
+          className="mt-5"
+          actions={<Link to="/productos" className="text-sm text-accent hover:underline">Ver productos</Link>}
+        >
+          {lowStock.length === 0 ? (
+            <p className="text-sm text-muted">Todo el inventario está bien. Ningún producto está por acabarse.</p>
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-danger">
+                {lowStock.length === 1 ? '1 producto se está acabando' : `${lowStock.length} productos se están acabando`}. Toca para revisar y hacer pedido.
+              </p>
+              <ul className="-my-1 divide-y divide-white/[0.06]">
+                {lowStock.map((p) => (
+                  <li key={p.id}>
+                    <Link to="/productos" className="flex items-center justify-between gap-3 py-2 text-sm hover:text-white">
+                      <span className="min-w-0 truncate text-silver">{p.name}</span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <Badge tone="danger">{p.stock <= 0 ? 'Agotado' : 'Por acabarse'}</Badge>
+                        <span className="text-right font-display text-lg font-semibold text-danger">{p.stock} <span className="text-xs font-normal text-muted">/ mín. {p.min_stock}</span></span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Card>
       )}
 
       <Card title="Próximos vencimientos" className="mt-5" actions={<Link to="/vencimientos" className="text-sm text-accent hover:underline">Ver todos</Link>}>

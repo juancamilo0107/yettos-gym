@@ -67,6 +67,7 @@ export default function ProductsPage() {
                       {p.is_service && <Badge>Servicio</Badge>}
                       {!p.active && <Badge>Inactivo</Badge>}
                       {Number(p.sale_price) === 0 && <Badge tone="danger">Sin precio</Badge>}
+                      {!p.is_service && p.active && (p.stock <= 0 ? <Badge tone="danger">Agotado</Badge> : low && <Badge tone="danger">Por acabarse</Badge>)}
                     </div>
                     <div className="text-xs text-muted">
                       Venta {formatMoney(p.sale_price)}
