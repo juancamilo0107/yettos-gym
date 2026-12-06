@@ -192,6 +192,13 @@ export interface Promotion {
   start_date: string
   end_date: string
   active: boolean
+  max_uses: number | null
+}
+
+export interface PromotionUsage {
+  id: string
+  max_uses: number | null
+  used: number
 }
 
 export type AuthKind = 'discount' | 'void_sale' | 'void_payment' | 'freeze' | 'negative_stock'

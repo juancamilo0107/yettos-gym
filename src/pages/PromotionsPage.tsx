@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { errorMessage, supabase } from '../lib/supabase'
 import { formatDate, formatMoney, parseMoneyInput } from '../lib/format'
 import { useToday } from '../lib/today'
-import type { Plan, Promotion, PromotionKind } from '../lib/types'
+import type { Plan, Promotion, PromotionKind, PromotionUsage } from '../lib/types'
 
 const KIND_LABEL: Record<PromotionKind, string> = {
   percent: 'Porcentaje',
@@ -22,15 +22,18 @@ export default function PromotionsPage() {
   const today = useToday()
   const [promos, setPromos] = useState<Promotion[] | null>(null)
   const [plans, setPlans] = useState<Plan[]>([])
+  const [usage, setUsage] = useState<Map<string, number>>(new Map())
   const [editing, setEditing] = useState<Promotion | 'new' | null>(null)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
-    const [p, pl] = await Promise.all([
+    const [p, pl, u] = await Promise.all([
       supabase.from('promotions').select('*').order('end_date', { ascending: false }),
       supabase.from('plans').select('*').order('sort_order').order('name'),
+      supabase.from('promotion_usage').select('*'),
     ])
     if (p.error) return setError(errorMessage(p.error))
+    setUsage(new Map(((u.data as PromotionUsage[]) ?? []).map((x) => [x.id, x.used])))
     setPromos(p.data as Promotion[])
     setPlans((pl.data as Plan[]) ?? [])
   }, [])
@@ -55,15 +58,18 @@ export default function PromotionsPage() {
         {!promos ? <Spinner /> : promos.length === 0 ? <p className="py-6 text-center text-sm text-muted">Todavía no hay promociones.</p> : (
           <ul className="-my-2 divide-y divide-line/60">
             {promos.map((p) => {
-              const live = p.active && today && p.start_date <= today && today <= p.end_date
+              const used = usage.get(p.id) ?? 0
+              const full = p.max_uses !== null && used >= p.max_uses
+              const live = p.active && !full && today && p.start_date <= today && today <= p.end_date
               return (
                 <li key={p.id} className={`flex flex-wrap items-center justify-between gap-3 py-3 ${p.active ? '' : 'opacity-60'}`}>
                   <div>
                     <div className="flex flex-wrap items-center gap-2 font-medium text-silver">
                       {p.name}
-                      {live ? <Badge tone="income">Vigente</Badge> : !p.active ? <Badge>Inactiva</Badge> : today && p.end_date < today ? <Badge>Terminó</Badge> : <Badge tone="accent">Programada</Badge>}
+                      {full ? <Badge>Sin cupos</Badge> : live ? <Badge tone="income">Vigente</Badge> : !p.active ? <Badge>Inactiva</Badge> : today && p.end_date < today ? <Badge>Terminó</Badge> : <Badge tone="accent">Programada</Badge>}
                     </div>
                     <div className="text-xs text-muted">{describe(p, plans)} · {formatDate(p.start_date)} al {formatDate(p.end_date)}</div>
+                    <div className="text-xs text-muted">{p.max_uses !== null ? `Cupos: ${used} usados de ${p.max_uses} · quedan ${Math.max(p.max_uses - used, 0)}` : `Usada ${used} ${used === 1 ? 'vez' : 'veces'} · sin límite de cupos`}</div>
                   </div>
                   <div className="flex gap-2">
                     <Button variant="ghost" onClick={() => setEditing(p)}><Icon name="edit" className="h-4 w-4" /> Editar</Button>
@@ -90,6 +96,7 @@ function PromoForm({ promo, plans, today, onClose, onDone }: { promo: Promotion 
   const [planId, setPlanId] = useState(promo?.plan_id ?? '')
   const [start, setStart] = useState(promo?.start_date ?? today)
   const [end, setEnd] = useState(promo?.end_date ?? today)
+  const [cupos, setCupos] = useState(promo?.max_uses ? String(promo.max_uses) : '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -103,8 +110,10 @@ function PromoForm({ promo, plans, today, onClose, onDone }: { promo: Promotion 
     if (kind === 'percent' && v > 100) return setError('El porcentaje no puede ser mayor que 100.')
     if (kind === 'plan_price' && !planId) return setError('Escoge el plan que tiene el precio especial.')
     if (end < start) return setError('La fecha de fin debe ser igual o posterior a la de inicio.')
+    const maxUses = cupos ? Number(cupos) : null
+    if (maxUses !== null && maxUses < 1) return setError('Los cupos deben ser al menos 1, o déjalo vacío.')
     setBusy(true)
-    const row = { name: name.trim(), kind, value: v, plan_id: planId || null, start_date: start, end_date: end }
+    const row = { name: name.trim(), kind, value: v, plan_id: planId || null, start_date: start, end_date: end, max_uses: maxUses }
     const { error } = promo
       ? await supabase.from('promotions').update(row).eq('id', promo.id)
       : await supabase.from('promotions').insert(row)
@@ -142,6 +151,9 @@ function PromoForm({ promo, plans, today, onClose, onDone }: { promo: Promotion 
           <Field label="Desde"><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
           <Field label="Hasta"><Input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></Field>
         </div>
+        <Field label="Cupos (opcional)" hint="Cuántas personas pueden tomarla. Vacío = sin límite.">
+          <Input inputMode="numeric" value={cupos} onChange={(e) => setCupos(e.target.value.replace(/\D/g, '').slice(0, 5))} placeholder="Sin límite" />
+        </Field>
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>Cancelar</Button>

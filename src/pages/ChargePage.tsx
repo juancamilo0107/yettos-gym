@@ -9,7 +9,7 @@ import { docText, formatDate, formatMoney, joinParts, parseMoneyInput, planDurat
 import { isManager } from '../nav'
 import { useToday } from '../lib/today'
 import { AuthorizeDialog } from '../components/AuthorizeDialog'
-import { promoDiscount, type MemberSummary, type PaymentMethod, type Plan, type Product, type Promotion } from '../lib/types'
+import { promoDiscount, type MemberSummary, type PaymentMethod, type Plan, type Product, type Promotion, type PromotionUsage } from '../lib/types'
 
 interface PayRow {
   methodId: string
@@ -56,11 +56,14 @@ export default function ChargePage() {
       supabase.from('cash_sessions').select('id').eq('status', 'open').maybeSingle(),
       supabase.from('promotions').select('*').eq('active', true).order('name'),
       supabase.from('products').select('*').eq('active', true).gt('sale_price', 0).order('sort_order').order('name'),
-    ]).then(([m, p, pm, cs, pr, pd]) => {
+      supabase.from('promotion_usage').select('*'),
+    ]).then(([m, p, pm, cs, pr, pd, pu]) => {
       setProducts((pd.data as Product[]) ?? [])
       const err = m.error || p.error || pm.error
       setCashOpen(Boolean(cs.data))
-      setPromos((pr.data as Promotion[]) ?? [])
+      const usage = new Map(((pu.data as PromotionUsage[]) ?? []).map((u) => [u.id, u]))
+      // Las promociones sin cupos no se ofrecen.
+      setPromos(((pr.data as Promotion[]) ?? []).filter((x) => { const u = usage.get(x.id); return !u || u.max_uses === null || u.used < u.max_uses }))
       if (err) return setLoadError(errorMessage(err))
       setMember((m.data as MemberSummary) ?? null)
       setLoaded(true)
