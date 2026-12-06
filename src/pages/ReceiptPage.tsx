@@ -25,7 +25,6 @@ export default function ReceiptPage() {
   const [image, setImage] = useState<File | null>(null)
   const [imageFailed, setImageFailed] = useState(false)
   const [shareMsg, setShareMsg] = useState('')
-  const [chatLink, setChatLink] = useState<string | null>(null)
 
   // La imagen se prepara apenas carga el comprobante: el celular solo deja compartir
   // si se hace justo al tocar el botón, sin esperas.
@@ -104,28 +103,8 @@ export default function ReceiptPage() {
   const waLink = member?.phone ? `https://wa.me/57${member.phone}?text=${encodeURIComponent(text)}` : null
   const chatUrl = member?.phone ? `https://wa.me/57${member.phone}` : null
 
-  async function copyImage(file: File) {
-    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') return false
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })])
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  async function sendImage() {
+  async function shareImage() {
     if (!image) return
-    setShareMsg('')
-    setChatLink(null)
-    // Con celular registrado: se copia la imagen y se abre el chat de esa persona; allá solo se pega.
-    if (chatUrl && (await copyImage(image))) {
-      const win = window.open(chatUrl, '_blank')
-      if (!win) setChatLink(chatUrl)
-      setShareMsg('La imagen quedó copiada. En el chat mantén presionado el campo de mensaje, toca "Pegar" y envía.')
-      return
-    }
-    // Sin celular o sin permiso para copiar: menú de compartir del teléfono.
     if (navigator.canShare?.({ files: [image] })) {
       try {
         await navigator.share({ files: [image] })
@@ -134,15 +113,35 @@ export default function ReceiptPage() {
       }
       return
     }
-    // Último recurso (computador sin portapapeles): se descarga la imagen.
     const url = URL.createObjectURL(image)
     const link = document.createElement('a')
     link.href = url
     link.download = image.name
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 5000)
-    if (chatUrl) setChatLink(chatUrl)
     setShareMsg('La imagen se descargó. Adjúntala en el chat de WhatsApp con el clip 📎.')
+  }
+
+  // Todo pasa en el mismo toque (sin esperas), para que el teléfono deje copiar y abrir el chat.
+  function sendImage() {
+    if (!image) return
+    if (!chatUrl) return void shareImage()
+    setShareMsg('')
+    let copying: Promise<void> | null = null
+    try {
+      if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+        copying = navigator.clipboard.write([new ClipboardItem({ 'image/png': Promise.resolve(image) })])
+      }
+    } catch {
+      copying = null
+    }
+    const win = window.open(chatUrl, '_blank')
+    if (!win) window.location.href = chatUrl
+    const fail = () => setShareMsg('No se pudo copiar la imagen en este teléfono. Toca "Compartir imagen" y escoge el chat de la persona.')
+    if (!copying) return fail()
+    copying
+      .then(() => setShareMsg('La imagen quedó copiada. En el chat mantén presionado el campo de mensaje, toca "Pegar" y envía.'))
+      .catch(fail)
   }
 
   return (
@@ -160,13 +159,13 @@ export default function ReceiptPage() {
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
           {waLink && <a href={waLink} target="_blank" rel="noreferrer"><Button variant="secondary">Enviar como texto</Button></a>}
-          {!imageFailed && <Button variant="whatsapp" onClick={sendImage} loading={!image}>Enviar imagen por WhatsApp</Button>}
+          {!imageFailed && <Button variant="whatsapp" onClick={sendImage} loading={!image}>{member?.phone ? `Enviar imagen a ${member.first_names.split(' ')[0]}` : 'Compartir imagen'}</Button>}
         </div>
       </div>
       {shareMsg && (
         <div className="no-print mx-auto mb-4 max-w-md space-y-2">
           <Alert kind="info">{shareMsg}</Alert>
-          {chatLink && <a href={chatLink} target="_blank" rel="noreferrer" className="block"><Button variant="whatsapp" className="w-full">Abrir chat de {member?.first_names.split(' ')[0]}</Button></a>}
+          {chatUrl && <Button variant="secondary" className="w-full" onClick={shareImage}>Compartir imagen</Button>}
         </div>
       )}
 
