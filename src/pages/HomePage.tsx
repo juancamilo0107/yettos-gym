@@ -46,8 +46,9 @@ export default function HomePage() {
       supabase.from('authorization_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')
         .then(({ count }) => setPendingAuth(count ?? 0))
     }
+    // Todo el equipo (también los entrenadores) puede abrir la caja.
+    supabase.from('cash_sessions').select('id').eq('status', 'open').maybeSingle().then(({ data }) => setCashOpen(Boolean(data)))
     if (canEditMembers(profile?.role)) {
-      supabase.from('cash_sessions').select('id').eq('status', 'open').maybeSingle().then(({ data }) => setCashOpen(Boolean(data)))
       supabase.from('products').select('*').eq('active', true).eq('is_service', false).order('stock').order('name')
         .then(({ data }) => setLowStock(((data as Product[]) ?? []).filter((p) => p.stock <= p.min_stock)))
     }
