@@ -43,6 +43,10 @@ export default function ChargePage() {
   const [rows, setRows] = useState<PayRow[]>([])
   const [amountTouched, setAmountTouched] = useState(false)
   const [preview, setPreview] = useState<{ start_date: string; due_date: string } | null>(null)
+  // Fecha de inicio escogida a mano ('' = la automática) y la automática que propone el sistema.
+  const [startDate, setStartDate] = useState('')
+  const [autoStart, setAutoStart] = useState<string | null>(null)
+  const [startError, setStartError] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   // Una clave por formulario: si se envía dos veces (doble clic, internet lento), no se cobra doble.
@@ -96,16 +100,21 @@ export default function ChargePage() {
   }, [total, amountTouched, rows.length])
 
   useEffect(() => {
-    setPreview(null)
-    if (!planId || !id) return
+    setStartError('')
+    if (!planId || !id) return setPreview(null)
     let cancelled = false
-    supabase.rpc('preview_membership', { p_member_id: id, p_plan_id: planId, p_quantity: quantity }).then(({ data }) => {
-      if (!cancelled && Array.isArray(data) && data[0]) setPreview(data[0])
+    supabase.rpc('preview_membership', { p_member_id: id, p_plan_id: planId, p_quantity: quantity, p_start_date: startDate || null }).then(({ data, error }) => {
+      if (cancelled) return
+      if (error) return setStartError(errorMessage(error))
+      if (Array.isArray(data) && data[0]) {
+        setPreview(data[0])
+        if (!startDate) setAutoStart(data[0].start_date)
+      }
     })
     return () => {
       cancelled = true
     }
-  }, [planId, quantity, id])
+  }, [planId, quantity, id, startDate])
 
   const groups = useMemo(() => {
     return {
@@ -132,6 +141,7 @@ export default function ChargePage() {
     e?.preventDefault()
     if (busy) return
     setError('')
+    if (startError) return setError(startError)
     if (!plan && cartItems.length === 0) return setError(id ? 'Escoge un plan o agrega productos.' : 'Agrega al menos un producto.')
     if (!cashOpen) return setError('No hay caja abierta. Abre la caja antes de cobrar.')
     if (promoValue + discountValue > subtotal) return setError('El descuento no puede ser mayor que el valor.')
@@ -157,6 +167,7 @@ export default function ChargePage() {
       p_promotion_id: promo?.id ?? null,
       p_auth_request_id: auth ?? null,
       p_stock_auth_id: stockAuthId ?? null,
+      p_start_date: plan && !plan.is_day_pass && startDate ? startDate : null,
     })
     if (error) {
       setBusy(false)
@@ -173,7 +184,7 @@ export default function ChargePage() {
   const renewalNote =
     !member ? null
       : member.status === 'active' ? 'Renovación anticipada: arranca cuando vence la membresía actual.'
-      : member.status === 'expired' ? 'Renovación: arranca hoy (no se cobran los días sin venir).'
+      : member.status === 'expired' ? 'Renovación: por defecto arranca hoy. Si siguió viniendo, cambia la fecha de inicio.'
         : null
 
   return (
@@ -242,6 +253,27 @@ export default function ChargePage() {
                   </div>
                 )}
                 {plan?.is_day_pass ? <div className="mt-1 text-xs text-muted">Vale solo por hoy.</div> : renewalNote && <div className="mt-1 text-xs text-muted">{renewalNote}</div>}
+              </div>
+            )}
+            {plan && !plan.is_day_pass && id && (preview || startError) && today && (
+              <div className="mt-3 space-y-2">
+                <Field label="Fecha de inicio" hint="Se puede mover hacia atrás, por ejemplo desde el día en que se venció.">
+                  <Input
+                    type="date"
+                    value={startDate || preview?.start_date || ''}
+                    max={autoStart ?? undefined}
+                    onChange={(e) => setStartDate(e.target.value === autoStart ? '' : e.target.value)}
+                  />
+                </Field>
+                <div className="flex flex-wrap gap-2">
+                  {member?.status === 'expired' && member.due_date && member.due_date !== (startDate || preview?.start_date) && (
+                    <Button type="button" variant="secondary" onClick={() => setStartDate(member.due_date!)}>
+                      Desde que se venció ({formatDate(member.due_date)})
+                    </Button>
+                  )}
+                  {startDate && <Button type="button" variant="ghost" onClick={() => setStartDate('')}>Usar fecha automática</Button>}
+                </div>
+                {startError && <Alert>{startError}</Alert>}
               </div>
             )}
           </Card>}
