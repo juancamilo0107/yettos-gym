@@ -184,7 +184,7 @@ export default function ChargePage() {
   const renewalNote =
     !member ? null
       : member.status === 'active' ? 'Renovación anticipada: arranca cuando vence la membresía actual.'
-      : member.status === 'expired' ? 'Renovación: por defecto arranca hoy. Si siguió viniendo, cambia la fecha de inicio.'
+      : member.status === 'expired' ? 'Renovación: arranca desde que se venció. Si quieres otra fecha, cámbiala abajo.'
         : null
 
   return (
@@ -257,20 +257,14 @@ export default function ChargePage() {
             )}
             {plan && !plan.is_day_pass && id && (preview || startError) && today && (
               <div className="mt-3 space-y-2">
-                <Field label="Fecha de inicio" hint="Se puede mover hacia atrás, por ejemplo desde el día en que se venció.">
+                <Field label="Fecha de inicio" hint="Escoge desde qué día cuenta el plan.">
                   <Input
                     type="date"
                     value={startDate || preview?.start_date || ''}
-                    max={autoStart ?? undefined}
                     onChange={(e) => setStartDate(e.target.value === autoStart ? '' : e.target.value)}
                   />
                 </Field>
                 <div className="flex flex-wrap gap-2">
-                  {member?.status === 'expired' && member.due_date && member.due_date !== (startDate || preview?.start_date) && (
-                    <Button type="button" variant="secondary" onClick={() => setStartDate(member.due_date!)}>
-                      Desde que se venció ({formatDate(member.due_date)})
-                    </Button>
-                  )}
                   {startDate && <Button type="button" variant="ghost" onClick={() => setStartDate('')}>Usar fecha automática</Button>}
                 </div>
                 {startError && <Alert>{startError}</Alert>}
