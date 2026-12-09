@@ -36,8 +36,24 @@ export default function ReceiptPage() {
       try {
         await document.fonts.ready
         const { toBlob } = await import('html-to-image')
-        const blob = await toBlob(node, { pixelRatio: 2, backgroundColor: '#10141c', cacheBust: true })
-        if (blob && !cancel) setImage(new File([blob], `comprobante-${data.sale.receipt_no}.png`, { type: 'image/png' }))
+        // Copia fuera de pantalla y más ancha: así la imagen no sale tan alta (WhatsApp
+        // recorta las imágenes muy alargadas) y no se corta si el logo carga tarde.
+        const holder = document.createElement('div')
+        holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:620px;pointer-events:none'
+        const copy = node.cloneNode(true) as HTMLElement
+        copy.style.maxWidth = 'none'
+        copy.style.width = '620px'
+        copy.style.margin = '0'
+        holder.appendChild(copy)
+        document.body.appendChild(holder)
+        try {
+          await Promise.all(Array.from(copy.querySelectorAll('img')).map((img) => img.decode().catch(() => undefined)))
+          await new Promise((r) => requestAnimationFrame(() => r(null)))
+          const blob = await toBlob(copy, { pixelRatio: 2, backgroundColor: '#10141c', cacheBust: true, width: copy.offsetWidth, height: copy.offsetHeight })
+          if (blob && !cancel) setImage(new File([blob], `comprobante-${data.sale.receipt_no}.png`, { type: 'image/png' }))
+        } finally {
+          holder.remove()
+        }
       } catch {
         // Si falla, queda el envío como texto.
         if (!cancel) setImageFailed(true)
