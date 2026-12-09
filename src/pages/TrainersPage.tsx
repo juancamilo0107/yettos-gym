@@ -29,13 +29,9 @@ function periodOf(ym: string, kind: 'q1' | 'q2' | 'month'): [string, string] {
   return [`${ym}-01`, `${ym}-${end}`]
 }
 
-/** El último periodo quincenal que ya terminó. */
+/** La quincena en curso, para ver de una vez los turnos recientes. */
 function defaultPeriod(today: string): { ym: string; kind: 'q1' | 'q2' } {
-  const day = Number(today.slice(8, 10))
-  if (day > 15) return { ym: today.slice(0, 7), kind: 'q1' }
-  const d = new Date(today + 'T00:00:00Z')
-  d.setUTCDate(0)
-  return { ym: d.toISOString().slice(0, 7), kind: 'q2' }
+  return { ym: today.slice(0, 7), kind: Number(today.slice(8, 10)) > 15 ? 'q2' : 'q1' }
 }
 
 export default function TrainersPage() {
