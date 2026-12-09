@@ -6,7 +6,7 @@ import { MemberStatusBadge } from './MemberStatus'
 import { errorMessage, supabase } from '../lib/supabase'
 import { formatDate, formatDateTime, formatMoney } from '../lib/format'
 import { fillTemplate, waLink } from '../lib/whatsapp'
-import { canEditMembers } from '../nav'
+import { canCharge, canEditMembers } from '../nav'
 import type { GymSettings, MemberSummary, PaymentMethod, Plan } from '../lib/types'
 
 interface Reminder {
@@ -113,9 +113,9 @@ export function DueList({ members, today, emptyText }: { members: MemberSummary[
               </button>
               <div className="flex items-center gap-2">
                 <MemberStatusBadge status={m.status} />
+                {canCharge(profile?.role) && <Button variant="secondary" onClick={() => navigate(`/socios/${m.id}/cobrar`)}>Renovar</Button>}
                 {frontDesk && (
                   <>
-                    <Button variant="secondary" onClick={() => navigate(`/socios/${m.id}/cobrar`)}>Renovar</Button>
                     <Button variant="whatsapp" onClick={() => sendWhatsApp(m)} disabled={!ctx || !m.phone} title={m.phone ? undefined : 'Sin teléfono registrado'}>WhatsApp</Button>
                   </>
                 )}

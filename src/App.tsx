@@ -29,11 +29,17 @@ import AccountingPage from './pages/AccountingPage'
 import ReportsPage from './pages/ReportsPage'
 import AuthorizationsPage from './pages/AuthorizationsPage'
 import PromotionsPage from './pages/PromotionsPage'
-import { canEditMembers } from './nav'
+import { canCharge, canEditMembers } from './nav'
 
 function Guard({ path, children }: { path: string; children: ReactNode }) {
   const { profile } = useAuth()
   if (!canAccess(path, profile?.role)) return <Navigate to="/" replace />
+  return <>{children}</>
+}
+
+function ChargeGuard({ children }: { children: ReactNode }) {
+  const { profile } = useAuth()
+  if (!canCharge(profile?.role)) return <Navigate to="/socios" replace />
   return <>{children}</>
 }
 
@@ -73,8 +79,8 @@ export default function App() {
         <Route path="socios/nuevo" element={<EditMembersGuard><MemberFormPage /></EditMembersGuard>} />
         <Route path="socios/:id" element={<MemberPage />} />
         <Route path="socios/:id/editar" element={<EditMembersGuard><MemberFormPage /></EditMembersGuard>} />
-        <Route path="socios/:id/cobrar" element={<EditMembersGuard><ChargePage /></EditMembersGuard>} />
-        <Route path="ventas/:id" element={<EditMembersGuard><ReceiptPage /></EditMembersGuard>} />
+        <Route path="socios/:id/cobrar" element={<ChargeGuard><ChargePage /></ChargeGuard>} />
+        <Route path="ventas/:id" element={<ChargeGuard><ReceiptPage /></ChargeGuard>} />
         <Route path="vencimientos" element={<DuesPage />} />
         <Route path="asistencia" element={<AttendancePage />} />
         <Route path="turnos" element={<ShiftsPage />} />

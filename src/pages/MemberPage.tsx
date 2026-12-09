@@ -10,7 +10,7 @@ import { Icon } from '../components/Icon'
 import { errorMessage, supabase } from '../lib/supabase'
 import { docText, formatDate, formatDateTime, formatMoney } from '../lib/format'
 import { ageOn, useToday } from '../lib/today'
-import { canEditMembers, isManager } from '../nav'
+import { canCharge, canEditMembers, isManager } from '../nav'
 import { DOC_TYPES, type CustomField, type Freeze, type Member, type MemberSummary, type Membership, type Payment, type SaleItem, type SaleOverview } from '../lib/types'
 
 export default function MemberPage() {
@@ -30,6 +30,7 @@ export default function MemberPage() {
   const [freezes, setFreezes] = useState<Freeze[]>([])
   const [dialog, setDialog] = useState<{ kind: 'pay' | 'void' | 'void-auth'; sale: SaleOverview } | { kind: 'freeze' } | null>(null)
   const frontDesk = canEditMembers(profile?.role)
+  const charger = canCharge(profile?.role)
 
   const loadMoney = useCallback(async () => {
     const [ms, sm, fz] = await Promise.all([
@@ -40,7 +41,7 @@ export default function MemberPage() {
     setMemberships((ms.data as Membership[]) ?? [])
     setFreezes((fz.data as Freeze[]) ?? [])
     setSummary((sm.data as MemberSummary) ?? null)
-    if (!frontDesk) return
+    if (!charger) return
     const { data: ss } = await supabase.from('sale_overview').select('*').eq('member_id', id!).order('created_at', { ascending: false })
     const list = (ss as SaleOverview[]) ?? []
     setSales(list)
@@ -55,7 +56,7 @@ export default function MemberPage() {
     }
     const { data: ps } = await supabase.from('profiles').select('id, full_name')
     setNames(Object.fromEntries(((ps as { id: string; full_name: string }[]) ?? []).map((p) => [p.id, p.full_name])))
-  }, [id, frontDesk])
+  }, [id, charger])
 
   useEffect(() => {
     supabase.from('members').select('*').eq('id', id!).maybeSingle().then(({ data, error }) => {
@@ -110,13 +111,13 @@ export default function MemberPage() {
                 <div className={`font-display text-2xl font-semibold ${summary.status === 'expired' ? 'text-danger' : 'text-silver'}`}>{formatDate(summary.due_date)}</div>
               </div>
             )}
-            {frontDesk && balance > 0 && (
+            {charger && balance > 0 && (
               <div>
                 <div className="text-xs tracking-wide text-muted uppercase">Saldo pendiente</div>
                 <div className="font-display text-2xl font-bold text-danger">{formatMoney(balance)}</div>
               </div>
             )}
-            {frontDesk && (
+            {charger && (
               <Button className="w-full min-h-12" onClick={() => navigate(`/socios/${member.id}/cobrar`)}>
                 {summary?.status === 'none' ? 'Cobrar' : 'Renovar / cobrar'}
               </Button>
@@ -164,7 +165,7 @@ export default function MemberPage() {
         )}
       </div>
 
-      {frontDesk && (
+      {charger && (
         <Card title="Cobros" className="mt-5">
           {sales.length === 0 ? (
             <p className="text-sm text-muted">Todavía no tiene cobros.</p>
@@ -205,7 +206,7 @@ export default function MemberPage() {
                       <div className="flex flex-wrap gap-2">
                         {!voided && Number(s.balance) > 0 && <Button variant="secondary" onClick={() => setDialog({ kind: 'pay', sale: s })}>Abonar</Button>}
                         <Button variant="ghost" onClick={() => navigate(`/ventas/${s.id}`)}>Comprobante</Button>
-                        {!voided && <Button variant="danger" onClick={() => setDialog({ kind: isManager(profile?.role) ? 'void' : 'void-auth', sale: s })}>Anular</Button>}
+                        {!voided && frontDesk && <Button variant="danger" onClick={() => setDialog({ kind: isManager(profile?.role) ? 'void' : 'void-auth', sale: s })}>Anular</Button>}
                       </div>
                     </div>
                   </li>

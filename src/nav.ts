@@ -46,6 +46,11 @@ export function canEditMembers(role: Role | undefined) {
   return role === 'owner' || role === 'admin' || role === 'reception'
 }
 
+/** Puede renovar, cobrar membresías y ver comprobantes (incluye entrenadores). */
+export function canCharge(role: Role | undefined) {
+  return canEditMembers(role) || role === 'trainer'
+}
+
 export function isManager(role: Role | undefined) {
   return role === 'owner' || role === 'admin'
 }
