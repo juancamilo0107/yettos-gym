@@ -3,7 +3,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Spinner } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { errorMessage, supabase } from '../lib/supabase'
-import { formatMoney, parseMoneyInput, planDuration } from '../lib/format'
+import { formatMoney, parseMoneyInput, planText } from '../lib/format'
 import { isManager } from '../nav'
 import type { Plan } from '../lib/types'
 
@@ -58,7 +58,7 @@ export default function PlansPage() {
                 {plans.map((p) => (
                   <tr key={p.id} className={`border-b border-line/60 last:border-0 ${p.active ? '' : 'opacity-50'}`}>
                     <td className="px-4 py-3 text-silver sm:px-5">{p.name}</td>
-                    <td className="px-2 py-3 text-muted">{planDuration(p.duration_unit, p.duration_qty)}</td>
+                    <td className="px-2 py-3 text-muted">{planText(p)}</td>
                     <td className="px-2 py-3 text-right font-display text-lg font-semibold text-silver">{formatMoney(p.price)}</td>
                     <td className="px-2 py-3">
                       <div className="flex flex-wrap gap-1">
@@ -97,6 +97,7 @@ function PlanDialog({ plan, onClose, onSaved }: { plan: Plan | null; onClose: ()
   const [price, setPrice] = useState(plan ? formatMoney(plan.price) : '')
   const [coaching, setCoaching] = useState(plan?.includes_coaching ?? false)
   const [dayPass, setDayPass] = useState(plan?.is_day_pass ?? false)
+  const [entries, setEntries] = useState(plan?.entries ? String(plan.entries) : '')
   const [order, setOrder] = useState(String(plan?.sort_order ?? 10))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -110,10 +111,13 @@ function PlanDialog({ plan, onClose, onSaved }: { plan: Plan | null; onClose: ()
     if (!Number.isInteger(q) || q < 1 || q > 366) return setError('La cantidad de la duración debe ser un número entre 1 y 366.')
     if (p === null) return setError('Escribe el precio.')
     if (dayPass && !(unit === 'days' && q === 1)) return setError('Un pase del día debe durar 1 día.')
+    const ent = entries ? Number(entries) : null
+    if (ent !== null && (ent < 1 || ent > 100)) return setError('Las entradas deben ser entre 1 y 100.')
+    if (ent !== null && dayPass) return setError('Un pase del día no puede ser tiquetera.')
     setBusy(true)
     const row = {
       name: name.trim(), duration_unit: unit, duration_qty: q, price: p,
-      includes_coaching: coaching, is_day_pass: dayPass, sort_order: Number(order) || 0,
+      includes_coaching: coaching, is_day_pass: dayPass, sort_order: Number(order) || 0, entries: ent,
     }
     const { error } = plan
       ? await supabase.from('plans').update(row).eq('id', plan.id)
@@ -136,6 +140,9 @@ function PlanDialog({ plan, onClose, onSaved }: { plan: Plan | null; onClose: ()
             </Select>
           </Field>
         </div>
+        <Field label="Entradas (solo tiquetera)" hint="Déjalo vacío para un plan normal. Con un número, el plan es una tiquetera: esas entradas se usan dentro de la duración.">
+          <Input value={entries} onChange={(e) => setEntries(e.target.value.replace(/\D/g, '').slice(0, 3))} inputMode="numeric" placeholder="Ej.: 15" />
+        </Field>
         <Field label="Precio" hint="Cambiar el precio solo afecta los cobros nuevos.">
           <Input value={price} onChange={(e) => { const v = parseMoneyInput(e.target.value); setPrice(v ? formatMoney(v) : '') }} inputMode="numeric" placeholder="$0" />
         </Field>

@@ -6,6 +6,7 @@ import { MemberStatusBadge } from '../components/MemberStatus'
 import { AddPaymentDialog, VoidSaleDialog } from '../components/SaleDialogs'
 import { AuthorizeDialog } from '../components/AuthorizeDialog'
 import { FreezeDialog } from '../components/FreezeDialog'
+import { GuestPassCard } from '../components/GuestPass'
 import { Icon } from '../components/Icon'
 import { errorMessage, supabase } from '../lib/supabase'
 import { docText, formatDate, formatDateTime, formatMoney } from '../lib/format'
@@ -105,9 +106,18 @@ export default function MemberPage() {
               {summary?.frozen_until && <Badge tone="accent">Congelado hasta el {formatDate(summary.frozen_until)}</Badge>}
             </div>
             {summary?.current_plan && <div className="text-sm text-silver">{summary.current_plan}</div>}
+            {summary?.entries_total != null && (
+              <div>
+                <div className="text-xs tracking-wide text-muted uppercase">Tiquetera</div>
+                <div className={`font-display text-2xl font-semibold ${(summary.entries_used ?? 0) >= summary.entries_total ? 'text-danger' : 'text-silver'}`}>
+                  {(summary.entries_used ?? 0) >= summary.entries_total ? 'Sin entradas' : `Quedan ${summary.entries_total - (summary.entries_used ?? 0)} de ${summary.entries_total}`}
+                </div>
+                <div className="text-xs text-muted">Cada asistencia registrada gasta una entrada.</div>
+              </div>
+            )}
             {summary?.due_date && (
               <div>
-                <div className="text-xs tracking-wide text-muted uppercase">{summary.status === 'expired' ? 'Venció el' : 'Vuelve a pagar el'}</div>
+                <div className="text-xs tracking-wide text-muted uppercase">{summary.status === 'expired' ? 'Venció el' : summary.entries_total != null ? 'Las entradas vencen el' : 'Vuelve a pagar el'}</div>
                 <div className={`font-display text-2xl font-semibold ${summary.status === 'expired' ? 'text-danger' : 'text-silver'}`}>{formatDate(summary.due_date)}</div>
               </div>
             )}
@@ -141,6 +151,8 @@ export default function MemberPage() {
             {member.notes && <div className="sm:col-span-2"><Item label="Observaciones"><span className="whitespace-pre-wrap">{member.notes}</span></Item></div>}
           </dl>
         </Card>
+
+        {today && <GuestPassCard memberId={member.id} active={summary?.status === 'active'} today={today} canVoid={frontDesk} />}
 
         {(member.guardian_name || member.guardian_doc || member.guardian_phone) && (
           <Card title="Acudiente" className="lg:col-span-1">

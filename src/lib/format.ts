@@ -52,6 +52,12 @@ export function planDuration(unit: 'months' | 'days', qty: number): string {
   return qty === 1 ? '1 día' : `${qty} días`
 }
 
+/** Texto de la duración de un plan; para tiquetera, entradas y plazo. */
+export function planText(p: { duration_unit: 'months' | 'days'; duration_qty: number; entries?: number | null }): string {
+  if (p.entries) return `${p.entries} entradas · para usar en ${planDuration(p.duration_unit, p.duration_qty)}`
+  return planDuration(p.duration_unit, p.duration_qty)
+}
+
 export function formatTime(ts: string | null | undefined): string {
   if (!ts) return '—'
   return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', timeStyle: 'short' }).format(new Date(ts))

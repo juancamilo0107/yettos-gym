@@ -19,6 +19,8 @@ interface CheckResult {
   balance: number | null
   checked_in_at: string
   memberId: string
+  entries_total?: number | null
+  entries_left?: number | null
 }
 
 interface Row {
@@ -107,11 +109,13 @@ export default function AttendancePage() {
         <div className={`mb-5 rounded-xl border p-5 ${bad ? 'border-danger/60 bg-danger/10' : owes ? 'border-accent/60 bg-accent/10' : 'border-income/50 bg-income/10'}`} role="status">
           <div className="font-display text-2xl font-bold text-silver uppercase">{result.name}</div>
           <div className={`mt-1 text-lg font-semibold ${bad ? 'text-danger' : 'text-income'}`}>
-            {result.status === 'expired' ? `Membresía vencida${result.due_date ? ` desde el ${formatDate(result.due_date)}` : ''}`
+            {result.status === 'expired' && result.entries_total && result.entries_left === 0 ? 'Se le acabaron las entradas de la tiquetera'
+              : result.status === 'expired' ? `Membresía vencida${result.due_date ? ` desde el ${formatDate(result.due_date)}` : ''}`
               : result.status === 'none' ? 'No tiene membresía'
                 : result.status === 'day_pass' ? 'Rutina del día pagada'
                   : `Al día · vence el ${formatDate(result.due_date)}`}
           </div>
+          {result.entries_total != null && result.status === 'active' && <div className="mt-1 text-lg font-semibold text-silver">Tiquetera: le quedan {result.entries_left} de {result.entries_total} entradas</div>}
           {result.frozen_until && <div className="mt-1 text-sm text-accent">Tiene la membresía congelada hasta el {formatDate(result.frozen_until)}.</div>}
           {owes && <div className="mt-1 text-lg font-semibold text-accent">Saldo pendiente {formatMoney(result.balance)}</div>}
           <div className="mt-2 text-sm text-muted">{result.already ? `Ya había entrado hoy a las ${formatTime(result.checked_in_at)}.` : `Entrada registrada a las ${formatTime(result.checked_in_at)}.`}</div>

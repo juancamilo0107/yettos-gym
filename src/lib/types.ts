@@ -59,6 +59,8 @@ export interface Plan {
   is_day_pass: boolean
   active: boolean
   sort_order: number
+  /** Tiquetera: número de entradas para usar dentro de la duración. */
+  entries: number | null
 }
 
 export type DocType = 'CC' | 'TI' | 'RC' | 'CE' | 'PA' | 'PPT'
@@ -123,6 +125,8 @@ export interface MemberSummary {
   day_pass_today: boolean
   status: MemberStatus
   frozen_until: string | null
+  entries_total: number | null
+  entries_used: number | null
 }
 
 export interface SaleOverview {

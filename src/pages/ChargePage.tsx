@@ -5,7 +5,7 @@ import { Alert, Button, Card, Field, Input, PageHeader, Select, Spinner } from '
 import { Icon } from '../components/Icon'
 import { MemberStatusBadge } from '../components/MemberStatus'
 import { errorMessage, newIdempotencyKey, supabase } from '../lib/supabase'
-import { docText, formatDate, formatMoney, joinParts, parseMoneyInput, planDuration } from '../lib/format'
+import { docText, formatDate, formatMoney, joinParts, parseMoneyInput, planText } from '../lib/format'
 import { isManager } from '../nav'
 import { useToday } from '../lib/today'
 import { AuthorizeDialog } from '../components/AuthorizeDialog'
@@ -227,7 +227,7 @@ export default function ChargePage() {
                       >
                         <span>
                           <span className="block text-sm font-medium text-silver">{p.name}</span>
-                          <span className="text-xs text-muted">{planDuration(p.duration_unit, p.duration_qty)}</span>
+                          <span className="text-xs text-muted">{planText(p)}</span>
                           {(() => {
                             const pp = planPromo(p.id)
                             if (!pp) return null
