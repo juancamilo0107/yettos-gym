@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { Alert, Button, Card, Input, PageHeader, Spinner } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { MemberStatusBadge } from '../components/MemberStatus'
+import { GiveDialog } from '../components/GuestPass'
 import { errorMessage, supabase } from '../lib/supabase'
 import { formatDate, formatMoney, formatTime, normalizeSearch } from '../lib/format'
 import { useToday } from '../lib/today'
@@ -40,6 +41,8 @@ export default function AttendancePage() {
   const [result, setResult] = useState<CheckResult | null>(null)
   const [rows, setRows] = useState<Row[] | null>(null)
   const [error, setError] = useState('')
+  const [guestFor, setGuestFor] = useState<MemberSummary | null>(null)
+  const [guestOk, setGuestOk] = useState('')
   const [busy, setBusy] = useState('')
 
   const loadToday = useCallback(async () => {
@@ -97,13 +100,21 @@ export default function AttendancePage() {
                   <div className="truncate font-medium text-silver">{m.first_names} {m.last_names}</div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted">{m.doc_number ?? ''} <MemberStatusBadge status={m.status} /></div>
                 </div>
-                <Button className="min-h-11 shrink-0" loading={busy === m.id} onClick={() => checkIn(m)}>Registrar entrada</Button>
+                <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
+                  <Button className="min-h-11" loading={busy === m.id} onClick={() => checkIn(m)}>Registrar entrada</Button>
+                  {m.status === 'active' && <Button variant="secondary" className="min-h-9" onClick={() => { setGuestOk(''); setGuestFor(m) }}>Amigo gratis</Button>}
+                </div>
               </li>
             ))}
           </ul>
         </Card>
       )}
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
+      {guestOk && <div className="mb-4"><Alert kind="success">{guestOk}</Alert></div>}
+      {guestFor && (
+        <GiveDialog memberId={guestFor.id} onClose={() => setGuestFor(null)}
+          onDone={() => { setGuestOk(`Amigo gratis registrado para ${guestFor.first_names} ${guestFor.last_names}.`); setGuestFor(null) }} />
+      )}
 
       {result && (
         <div className={`mb-5 rounded-xl border p-5 ${bad ? 'border-danger/60 bg-danger/10' : owes ? 'border-accent/60 bg-accent/10' : 'border-income/50 bg-income/10'}`} role="status">

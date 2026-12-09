@@ -52,7 +52,7 @@ export function GuestPassCard({ memberId, active, today, canVoid }: { memberId: 
   )
 }
 
-function GiveDialog({ memberId, onClose, onDone }: { memberId: string; onClose: () => void; onDone: () => void }) {
+export function GiveDialog({ memberId, onClose, onDone }: { memberId: string; onClose: () => void; onDone: () => void }) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [error, setError] = useState('')
