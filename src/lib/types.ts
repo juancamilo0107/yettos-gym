@@ -189,6 +189,7 @@ export interface Promotion {
   kind: PromotionKind
   value: string
   plan_id: string | null
+  extra_plan_ids: string[]
   start_date: string
   end_date: string
   active: boolean
@@ -232,8 +233,15 @@ export interface Freeze {
 }
 
 /** Descuento de una promoción sobre un plan (igual que lo calcula el servidor). */
+/** La promoción aplica a este plan (o a todos si no tiene plan). */
+export function promoCovers(p: Promotion, planId: string) {
+  return !p.plan_id || p.plan_id === planId || (p.extra_plan_ids ?? []).includes(planId)
+}
+
 export function promoDiscount(p: Promotion | null | undefined, planId: string, price: number, qty: number) {
-  if (!p || (p.plan_id && p.plan_id !== planId)) return 0
+  if (!p || !promoCovers(p, planId)) return 0
+  // Planes extra de la promoción: ya tienen el precio de la promoción, solo cuentan el cupo.
+  if (p.kind === 'plan_price' && p.plan_id !== planId) return 0
   const line = price * qty
   const v = Number(p.value)
   const d = p.kind === 'percent' ? Math.round((line * v) / 100) : p.kind === 'plan_price' ? Math.max(line - v * qty, 0) : v

@@ -9,7 +9,7 @@ import { docText, formatDate, formatMoney, joinParts, parseMoneyInput, planDurat
 import { isManager } from '../nav'
 import { useToday } from '../lib/today'
 import { AuthorizeDialog } from '../components/AuthorizeDialog'
-import { promoDiscount, type MemberSummary, type PaymentMethod, type Plan, type Product, type Promotion, type PromotionUsage } from '../lib/types'
+import { promoCovers, promoDiscount, type MemberSummary, type PaymentMethod, type Plan, type Product, type Promotion, type PromotionUsage } from '../lib/types'
 
 interface PayRow {
   methodId: string
@@ -34,6 +34,7 @@ export default function ChargePage() {
   const [cashOpen, setCashOpen] = useState<boolean | null>(null)
   const [promos, setPromos] = useState<Promotion[]>([])
   const [promoId, setPromoId] = useState('')
+  const [promoLeft, setPromoLeft] = useState<Record<string, number | null>>({})
   const [askAuth, setAskAuth] = useState(false)
   const [authId, setAuthId] = useState<{ id: string; amount: number } | null>(null)
 
@@ -68,6 +69,7 @@ export default function ChargePage() {
       const usage = new Map(((pu.data as PromotionUsage[]) ?? []).map((u) => [u.id, u]))
       // Las promociones sin cupos no se ofrecen.
       setPromos(((pr.data as Promotion[]) ?? []).filter((x) => { const u = usage.get(x.id); return !u || u.max_uses === null || u.used < u.max_uses }))
+      setPromoLeft(Object.fromEntries(((pr.data as Promotion[]) ?? []).map((x) => { const u = usage.get(x.id); return [x.id, u && u.max_uses !== null ? u.max_uses - u.used : null] })))
       if (err) return setLoadError(errorMessage(err))
       setMember((m.data as MemberSummary) ?? null)
       setLoaded(true)
@@ -84,8 +86,9 @@ export default function ChargePage() {
   const cartItems = products.filter((p) => cart[p.id] > 0).map((p) => ({ product: p, qty: cart[p.id] }))
   const productsTotal = cartItems.reduce((s, c) => s + Number(c.product.sale_price) * c.qty, 0)
   const subtotal = (plan ? Number(plan.price) * quantity : 0) + productsTotal
-  const validPromos = today ? promos.filter((p) => p.start_date <= today && today <= p.end_date && (!p.plan_id || p.plan_id === planId)) : []
+  const validPromos = today ? promos.filter((p) => p.start_date <= today && today <= p.end_date && promoCovers(p, planId)) : []
   const promo = validPromos.find((p) => p.id === promoId) ?? null
+  const planPromo = (pid: string) => (today ? promos.find((p) => p.plan_id && p.start_date <= today && today <= p.end_date && promoCovers(p, pid)) : undefined)
   const promoValue = plan ? promoDiscount(promo, plan.id, Number(plan.price), quantity) : 0
   const discountValue = Number(parseMoneyInput(discount) ?? 0)
   const total = Math.max(subtotal - promoValue - discountValue, 0)
@@ -216,7 +219,7 @@ export default function ChargePage() {
                       <button
                         type="button"
                         key={p.id}
-                        onClick={() => setPlanId(p.id)}
+                        onClick={() => { setPlanId(p.id); setPromoId(planPromo(p.id)?.id ?? '') }}
                         className={`flex min-h-16 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition ${
                           planId === p.id ? 'border-accent bg-accent/10' : 'border-line bg-bg hover:border-muted'
                         }`}
@@ -225,6 +228,12 @@ export default function ChargePage() {
                         <span>
                           <span className="block text-sm font-medium text-silver">{p.name}</span>
                           <span className="text-xs text-muted">{planDuration(p.duration_unit, p.duration_qty)}</span>
+                          {(() => {
+                            const pp = planPromo(p.id)
+                            if (!pp) return null
+                            const left = promoLeft[pp.id]
+                            return <span className="mt-1 block text-xs font-semibold text-accent">Promoción {pp.name}{left != null && ` · quedan ${left} cupos`}</span>
+                          })()}
                         </span>
                         <span className="font-display text-xl font-semibold text-silver">{formatMoney(p.price)}</span>
                       </button>

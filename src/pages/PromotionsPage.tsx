@@ -13,8 +13,9 @@ const KIND_LABEL: Record<PromotionKind, string> = {
 }
 
 function describe(p: Promotion, plans: Plan[]) {
-  const plan = plans.find((x) => x.id === p.plan_id)?.name
+  const plan = plans.filter((x) => x.id === p.plan_id || (p.extra_plan_ids ?? []).includes(x.id)).map((x) => x.name).join(' y ')
   const v = p.kind === 'percent' ? `${Number(p.value)}% de descuento` : p.kind === 'fixed' ? `${formatMoney(p.value)} de descuento` : `precio especial ${formatMoney(p.value)}`
+  if (p.kind === 'plan_price' && (p.extra_plan_ids ?? []).length > 0) return `Plan promocional: ${plan}`
   return `${v}${plan ? ` en ${plan}` : ' en todos los planes'}`
 }
 
