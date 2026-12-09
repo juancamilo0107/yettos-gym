@@ -9,7 +9,7 @@ import { docText, formatDate, formatMoney, joinParts, parseMoneyInput, planDurat
 import { isManager } from '../nav'
 import { useToday } from '../lib/today'
 import { AuthorizeDialog } from '../components/AuthorizeDialog'
-import { promoCovers, promoDiscount, type MemberSummary, type PaymentMethod, type Plan, type Product, type Promotion, type PromotionUsage } from '../lib/types'
+import { promoCovers, promoDiscount, type MemberSummary, type PaymentMethod, type Plan, type Product, type Promotion, type PromotionUsage, type SaleOverview } from '../lib/types'
 
 interface PayRow {
   methodId: string
@@ -420,7 +420,42 @@ export default function ChargePage() {
           }}
         />
       )}
+      {!id && <TodaySales />}
     </>
+  )
+}
+
+/** Ventas de productos de hoy (sin usuario), para ver su comprobante o anularlas. */
+function TodaySales() {
+  const navigate = useNavigate()
+  const today = useToday()
+  const [rows, setRows] = useState<(SaleOverview & { items: string })[] | null>(null)
+  useEffect(() => {
+    if (!today) return
+    ;(async () => {
+      const { data } = await supabase.from('sale_overview').select('*').is('member_id', null).eq('sale_date', today).order('created_at', { ascending: false })
+      const list = (data as SaleOverview[]) ?? []
+      const { data: it } = list.length ? await supabase.from('sale_items').select('sale_id, description, quantity').in('sale_id', list.map((x) => x.id)) : { data: [] }
+      const byId: Record<string, string[]> = {}
+      for (const i of (it as { sale_id: string; description: string; quantity: number }[]) ?? []) (byId[i.sale_id] ??= []).push(`${i.description}${i.quantity > 1 ? ` × ${i.quantity}` : ''}`)
+      setRows(list.map((x) => ({ ...x, items: (byId[x.id] ?? []).join(', ') })))
+    })()
+  }, [today])
+  if (!rows || rows.length === 0) return null
+  return (
+    <Card title="Ventas de hoy" className="mt-5">
+      <ul className="divide-y divide-line">
+        {rows.map((s) => (
+          <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span className={s.status === 'voided' ? 'text-muted line-through' : 'text-silver'}>
+              #{s.receipt_no} · {s.items || 'Venta'} · {formatMoney(s.total)}
+              {s.status === 'voided' && <span className="ml-2 no-underline">(anulada)</span>}
+            </span>
+            <Button variant="ghost" onClick={() => navigate(`/ventas/${s.id}`)}>Ver / anular</Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
 

@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { useAuth } from '../auth/AuthProvider'
+import { VoidSaleDialog } from '../components/SaleDialogs'
+import { AuthorizeDialog } from '../components/AuthorizeDialog'
+import { canEditMembers, isManager } from '../nav'
 import { Alert, Button, Spinner } from '../components/ui'
 import { Icon } from '../components/Icon'
 import { FullLogo } from '../components/Logo'
@@ -19,7 +23,10 @@ interface Data {
 
 export default function ReceiptPage() {
   const { id } = useParams()
+  const { profile } = useAuth()
   const [data, setData] = useState<Data | null>(null)
+  const [voiding, setVoiding] = useState(false)
+  const [reload, setReload] = useState(0)
   const [error, setError] = useState('')
   const receiptRef = useRef<HTMLElement>(null)
   const [image, setImage] = useState<File | null>(null)
@@ -86,7 +93,7 @@ export default function ReceiptPage() {
         seller: (seller.data as { full_name: string } | null)?.full_name ?? '—',
       })
     })()
-  }, [id])
+  }, [id, reload])
 
   if (error) return <Alert>{error}</Alert>
   if (!data) return <Spinner />
@@ -173,6 +180,7 @@ export default function ReceiptPage() {
           </Link>
         )}
         <div className="flex flex-wrap gap-2">
+          {!voided && canEditMembers(profile?.role) && <Button variant="danger" onClick={() => setVoiding(true)}>Anular venta</Button>}
           <Button variant="secondary" onClick={() => window.print()}>Imprimir</Button>
           {waLink && <a href={waLink} target="_blank" rel="noreferrer"><Button variant="secondary">Enviar como texto</Button></a>}
           {!imageFailed && <Button variant="whatsapp" onClick={sendImage} loading={!image}>{member?.phone ? `Enviar imagen a ${member.first_names.split(' ')[0]}` : 'Compartir imagen'}</Button>}
@@ -255,6 +263,17 @@ export default function ReceiptPage() {
         <div className="my-4 border-t border-dashed border-line print:border-black" />
         <p className="text-xs text-muted print:text-black">Atendió: {seller}</p>
       </article>
+      {voiding && isManager(profile?.role) && <VoidSaleDialog sale={sale} onClose={() => setVoiding(false)} onDone={() => { setVoiding(false); setReload((r) => r + 1) }} />}
+      {voiding && !isManager(profile?.role) && (
+        <AuthorizeDialog
+          kind="void_sale"
+          payload={{ sale_id: sale.id }}
+          title={`Anular comprobante #${sale.receipt_no}`}
+          description={`Se anula la venta de ${formatMoney(sale.total)}: sus pagos quedan sin efecto${memberships.length ? ' y también las membresías' : ' y los productos vuelven al inventario'}. Necesita autorización del Dueño.`}
+          onClose={() => setVoiding(false)}
+          onDone={() => { setVoiding(false); setReload((r) => r + 1) }}
+        />
+      )}
     </>
   )
 }
