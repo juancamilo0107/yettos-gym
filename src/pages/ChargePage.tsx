@@ -121,7 +121,8 @@ export default function ChargePage() {
 
   const groups = useMemo(() => {
     return {
-      memberships: plans.filter((p) => !p.is_day_pass),
+      memberships: plans.filter((p) => !p.is_day_pass && !p.entries),
+      tickets: plans.filter((p) => !p.is_day_pass && p.entries),
       dayPasses: plans.filter((p) => p.is_day_pass),
     }
   }, [plans])
@@ -210,7 +211,7 @@ export default function ChargePage() {
               Estado actual: <MemberStatusBadge status={member.status} />
               {member.due_date && <span>· vence {formatDate(member.due_date)}</span>}
             </div>
-            {[['Membresías', groups.memberships], ['Rutina del día', groups.dayPasses]].map(([label, list]) => (
+            {[['Membresías', groups.memberships], ['Tiquetera', groups.tickets], ['Rutina del día', groups.dayPasses]].map(([label, list]) => (
               (list as Plan[]).length > 0 && (
                 <div key={label as string} className="mb-4 last:mb-0">
                   <div className="mb-2 text-xs tracking-wider text-muted uppercase">{label as string}</div>
