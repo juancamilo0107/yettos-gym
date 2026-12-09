@@ -6,6 +6,7 @@ import { DueList } from '../components/DueList'
 import { errorMessage, supabase } from '../lib/supabase'
 import { formatMoney } from '../lib/format'
 import { canEditMembers, isManager } from '../nav'
+import { DaySummary } from '../components/DaySummary'
 import type { MemberSummary, Product } from '../lib/types'
 
 interface Stats {
@@ -114,6 +115,8 @@ export default function HomePage() {
           />
         </div>
       )}
+
+      <DaySummary today={stats.today} />
 
       {frontDesk && lowStock && (
         <Card

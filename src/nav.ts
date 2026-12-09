@@ -18,6 +18,7 @@ export const NAV: NavItem[] = [
   { to: '/asistencia', label: 'Asistencia', icon: 'checkin', roles: ALL },
   { to: '/turnos', label: 'Turnos', icon: 'clock', roles: ALL },
   { to: '/vencimientos', label: 'Vencimientos', icon: 'calendar', roles: ALL },
+  { to: '/historial', label: 'Historial', icon: 'file', roles: ALL },
   { to: '/vender', label: 'Vender', icon: 'cart', roles: FRONT_DESK },
   { to: '/productos', label: 'Productos', icon: 'box', roles: FRONT_DESK },
   { to: '/caja', label: 'Caja', icon: 'cash', roles: ALL },

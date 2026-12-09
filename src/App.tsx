@@ -30,6 +30,7 @@ import ReportsPage from './pages/ReportsPage'
 import AuthorizationsPage from './pages/AuthorizationsPage'
 import PromotionsPage from './pages/PromotionsPage'
 import { canCharge, canEditMembers } from './nav'
+import HistoryPage from './pages/HistoryPage'
 
 function Guard({ path, children }: { path: string; children: ReactNode }) {
   const { profile } = useAuth()
@@ -82,6 +83,7 @@ export default function App() {
         <Route path="socios/:id/cobrar" element={<ChargeGuard><ChargePage /></ChargeGuard>} />
         <Route path="ventas/:id" element={<ChargeGuard><ReceiptPage /></ChargeGuard>} />
         <Route path="vencimientos" element={<DuesPage />} />
+        <Route path="historial" element={<HistoryPage />} />
         <Route path="asistencia" element={<AttendancePage />} />
         <Route path="turnos" element={<ShiftsPage />} />
         <Route path="gastos" element={<Guard path="/gastos"><ExpensesPage /></Guard>} />
