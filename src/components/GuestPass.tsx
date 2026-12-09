@@ -5,7 +5,7 @@ import { formatDate } from '../lib/format'
 
 interface Pass { id: string; guest_name: string; guest_phone: string | null; pass_date: string; month: string; status: 'active' | 'voided'; void_reason: string | null }
 
-/** Amigo gratis: un usuario con el plan al día puede traer un amigo gratis una vez por mes. */
+/** Amigo gratis: un usuario con plan mensual al día puede traer un amigo gratis una vez por mes. */
 export function GuestPassCard({ memberId, active, today, canVoid }: { memberId: string; active: boolean; today: string; canVoid: boolean }) {
   const [passes, setPasses] = useState<Pass[] | null>(null)
   const [open, setOpen] = useState(false)
@@ -31,7 +31,7 @@ export function GuestPassCard({ memberId, active, today, canVoid }: { memberId: 
             <Button className="w-full" onClick={() => setOpen(true)}>Registrar amigo gratis</Button>
           </>
         ) : (
-          <p className="text-muted">Solo con el plan al día puede traer un amigo gratis.</p>
+          <p className="text-muted">El amigo gratis es solo para usuarios con plan mensual al día (no aplica a quincena ni tiquetera).</p>
         )}
         {passes && passes.length > 0 && (
           <ul className="divide-y divide-line/60 border-t border-line/60 pt-1">

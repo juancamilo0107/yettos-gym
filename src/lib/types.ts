@@ -183,6 +183,7 @@ export interface Membership {
   start_date: string
   due_date: string
   status: 'active' | 'voided'
+  entries: number | null
 }
 
 export type PromotionKind = 'percent' | 'fixed' | 'plan_price'

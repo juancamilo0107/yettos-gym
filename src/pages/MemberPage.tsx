@@ -152,7 +152,7 @@ export default function MemberPage() {
           </dl>
         </Card>
 
-        {today && <GuestPassCard memberId={member.id} active={summary?.status === 'active'} today={today} canVoid={frontDesk} />}
+        {today && <GuestPassCard memberId={member.id} active={summary?.status === 'active' && memberships.some((m) => m.status === 'active' && !m.is_day_pass && !m.entries && m.start_date <= today && today < m.due_date && (Date.parse(m.due_date) - Date.parse(m.start_date)) / 86400000 >= 28)} today={today} canVoid={frontDesk} />}
 
         {(member.guardian_name || member.guardian_doc || member.guardian_phone) && (
           <Card title="Acudiente" className="lg:col-span-1">
