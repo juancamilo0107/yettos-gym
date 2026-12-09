@@ -82,8 +82,8 @@ async function getCaller(req: Request) {
 
 // ¿Puede quien llama gestionar a un usuario con este rol?
 function canManage(callerRole: Role, targetRole: Role) {
+  // Administrador tiene los mismos permisos que el Dueño, menos tocar al Dueño.
   if (targetRole === 'owner') return false
-  if (targetRole === 'admin') return callerRole === 'owner'
   return callerRole === 'owner' || callerRole === 'admin'
 }
 

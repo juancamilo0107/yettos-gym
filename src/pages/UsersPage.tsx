@@ -14,12 +14,11 @@ type Dialog =
 
 function canManage(caller: Role, target: Role) {
   if (target === 'owner') return false
-  if (target === 'admin') return caller === 'owner'
   return caller === 'owner' || caller === 'admin'
 }
 
 function assignableRoles(caller: Role): Role[] {
-  return caller === 'owner' ? ['admin', 'reception', 'trainer'] : ['reception', 'trainer']
+  return caller === 'owner' || caller === 'admin' ? ['admin', 'reception', 'trainer'] : ['reception', 'trainer']
 }
 
 export default function UsersPage() {
