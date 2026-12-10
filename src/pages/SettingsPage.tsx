@@ -3,7 +3,7 @@ import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Sp
 import { Icon } from '../components/Icon'
 import { errorMessage, supabase } from '../lib/supabase'
 import { formatDate, formatMoney, parseMoneyInput } from '../lib/format'
-import { FIELD_TYPE_LABEL, type CustomField, type FieldType, type GymSettings, type PaymentMethod, type ScheduleEntry } from '../lib/types'
+import { FIELD_TYPE_LABEL, type CustomField, type FieldType, type DayKind, type GymSettings, type PaymentMethod, type ScheduleEntry, type ShiftHours } from '../lib/types'
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<GymSettings | null>(null)
@@ -34,6 +34,7 @@ export default function SettingsPage() {
       <div className="grid gap-5 xl:grid-cols-2">
         <GymDataCard settings={settings} onSaved={load} />
         <ScheduleCard settings={settings} onSaved={load} />
+        <ShiftHoursCard settings={settings} onSaved={load} />
         <PaymentMethodsCard methods={methods} onSaved={load} />
         <RemindersGoalsCard settings={settings} onSaved={load} />
         <div className="xl:col-span-2">
@@ -151,6 +152,88 @@ function ScheduleCard({ settings, onSaved }: { settings: GymSettings; onSaved: (
         </Button>
         <Feedback error={s.error} ok={s.ok} />
         <div><Button type="submit" loading={s.busy}>Guardar horarios</Button></div>
+      </form>
+    </Card>
+  )
+}
+
+const DAY_KINDS: [DayKind, string][] = [
+  ['weekday', 'Lunes a viernes'],
+  ['saturday', 'Sábados'],
+  ['sunday', 'Domingos'],
+  ['holiday', 'Festivos'],
+]
+
+function blocksText(b: [string, string][]): string {
+  return b.map(([a, c]) => `${a}-${c}`).join(', ')
+}
+
+function parseBlocks(t: string): [string, string][] | null {
+  const parts = t.split(/[,;]+/).map((x) => x.trim()).filter(Boolean)
+  const out: [string, string][] = []
+  for (const p of parts) {
+    const m = p.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/)
+    if (!m) return null
+    const a = `${m[1].padStart(2, '0')}:${m[2]}`
+    const c = `${m[3].padStart(2, '0')}:${m[4]}`
+    if (Number(m[1]) > 23 || Number(m[3]) > 23 || Number(m[2]) > 59 || Number(m[4]) > 59 || c <= a) return null
+    out.push([a, c])
+  }
+  return out.sort((x, y) => x[0].localeCompare(y[0]))
+}
+
+function ShiftHoursCard({ settings, onSaved }: { settings: GymSettings; onSaved: () => void }) {
+  const [texts, setTexts] = useState<Record<DayKind, string>>(() =>
+    Object.fromEntries(DAY_KINDS.map(([k]) => [k, blocksText(settings.shift_hours?.[k] ?? [])])) as Record<DayKind, string>)
+  const [holidays, setHolidays] = useState<string[]>([...(settings.holidays ?? [])].sort())
+  const [newDay, setNewDay] = useState('')
+  const s = useSave(onSaved)
+  const upcoming = holidays.filter((d) => d >= new Date().toISOString().slice(0, 10))
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    const hours = {} as ShiftHours
+    for (const [k, label] of DAY_KINDS) {
+      const b = parseBlocks(texts[k])
+      if (!b) return s.setError(`Revisa ${label}. Usa formato 24 horas, ej.: 04:30-12:00, 15:00-22:00`)
+      hours[k] = b
+    }
+    s.run(() => saveSettings({ shift_hours: hours, holidays }))
+  }
+
+  return (
+    <Card title="Cierre automático de turnos">
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <p className="text-sm text-muted">
+          Si un entrenador no marca salida, su turno se cierra solo al terminar la franja en que lo abrió. Si abre fuera de horario, se cierra al final de la siguiente franja del día o a medianoche. Horas en formato 24 h; vacío = cerrado.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {DAY_KINDS.map(([k, label]) => (
+            <Field key={k} label={label}>
+              <Input value={texts[k]} placeholder="Cerrado" onChange={(e) => setTexts({ ...texts, [k]: e.target.value })} />
+            </Field>
+          ))}
+        </div>
+        <div>
+          <div className="mb-2 text-sm text-silver">Próximos festivos</div>
+          <div className="flex flex-wrap gap-2">
+            {upcoming.map((d) => (
+              <span key={d} className="inline-flex items-center gap-1 rounded-full bg-card-2 px-3 py-1 text-xs text-silver">
+                {formatDate(d)}
+                <button type="button" aria-label={`Quitar ${d}`} className="text-muted hover:text-danger" onClick={() => setHolidays(holidays.filter((x) => x !== d))}>×</button>
+              </span>
+            ))}
+            {upcoming.length === 0 && <span className="text-xs text-muted">No hay festivos cargados.</span>}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <Input type="date" value={newDay} onChange={(e) => setNewDay(e.target.value)} aria-label="Agregar festivo" className="max-w-48" />
+            <Button type="button" variant="secondary" disabled={!newDay} onClick={() => { if (!holidays.includes(newDay)) setHolidays([...holidays, newDay].sort()); setNewDay('') }}>
+              <Icon name="plus" className="h-4 w-4" /> Agregar festivo
+            </Button>
+          </div>
+        </div>
+        <Feedback error={s.error} ok={s.ok} />
+        <div><Button type="submit" loading={s.busy}>Guardar cierre automático</Button></div>
       </form>
     </Card>
   )

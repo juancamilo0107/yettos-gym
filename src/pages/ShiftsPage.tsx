@@ -45,13 +45,13 @@ export default function ShiftsPage() {
     setBusy(false)
     setPin('')
     if (error) return setMsg({ ok: false, text: errorMessage(error) })
-    const r = data as { ok: boolean; error?: string; action?: 'in' | 'out'; name?: string; hours?: number; needs_review?: boolean }
+    const r = data as { ok: boolean; error?: string; action?: 'in' | 'out'; name?: string; hours?: number; needs_review?: boolean; auto_closed_at?: string | null; closes_at?: string }
     if (!r.ok) return setMsg({ ok: false, text: r.error ?? 'No se pudo marcar.' })
     setTrainerId('')
     setMsg({
       ok: true,
       text: r.action === 'in'
-        ? `${r.name}: entrada marcada. ¡Buen turno!`
+        ? `${r.name}: entrada marcada.${r.auto_closed_at ? ` Tu turno anterior se cerró solo a las ${formatTime(r.auto_closed_at)}.` : ''} Si no marcas salida, se cierra solo a las ${formatTime(r.closes_at)}.`
         : `${r.name}: salida marcada. Turno de ${formatHours(r.hours)}.${r.needs_review ? ' Pasó de 12 horas: queda para revisión.' : ''}`,
     })
     load()
@@ -105,7 +105,7 @@ export default function ShiftsPage() {
               {mine.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-3 py-2">
                   <span className="text-silver">{formatDate(s.shift_date)}</span>
-                  <span className="text-muted">{formatTime(s.clock_in)} → {s.clock_out ? formatTime(s.clock_out) : 'en curso'} · {formatHours(s.hours)}</span>
+                  <span className="text-muted">{formatTime(s.clock_in)} → {s.clock_out ? formatTime(s.clock_out) : 'en curso'} · {formatHours(s.hours)}{s.auto_closed && !s.reviewed && ' · cierre automático'}</span>
                 </li>
               ))}
             </ul>

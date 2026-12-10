@@ -165,6 +165,7 @@ function TrainerDetail({ trainer, hasPin, today, onPin }: { trainer: Trainer; ha
                     <div className="flex flex-wrap items-center gap-2 text-silver">
                       {formatDate(s.shift_date)} · {formatTime(s.clock_in)} → {s.clock_out ? formatTime(s.clock_out) : 'en curso'}
                       {s.needs_review && <Badge tone="danger">Revisar: más de 12 h</Badge>}
+                      {s.auto_closed && !s.reviewed && <Badge tone="accent">Cierre automático</Badge>}
                       {s.source === 'manual' && <Badge>Manual</Badge>}
                       {s.payroll_id && <Badge tone="income">Liquidado</Badge>}
                       {s.status === 'voided' && <Badge tone="danger">Anulado</Badge>}

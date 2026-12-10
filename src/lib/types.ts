@@ -37,8 +37,13 @@ export interface GymSettings {
   whatsapp_template: string
   owner_whatsapp: string
   freeze_max_days_year: number
+  shift_hours: ShiftHours
+  holidays: string[]
   updated_at: string
 }
+
+export type DayKind = 'weekday' | 'saturday' | 'sunday' | 'holiday'
+export type ShiftHours = Record<DayKind, [string, string][]>
 
 export interface PaymentMethod {
   id: string
@@ -294,4 +299,5 @@ export interface ShiftOverview {
   shift_date: string
   hours: string
   needs_review: boolean
+  auto_closed: boolean
 }
