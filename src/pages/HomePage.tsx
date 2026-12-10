@@ -105,7 +105,7 @@ export default function HomePage() {
             goal={stats.income_goal ? Number(stats.income_goal) : null}
             current={Number(stats.income_month)}
             goalText={stats.income_goal ? `Meta ${formatMoney(stats.income_goal)}` : undefined}
-            note={`${stats.sales_month ?? 0} cobros este mes`}
+            note={`Vendido en el mes: ${formatMoney(stats.sales_month ?? 0)}`}
           />
           <Stat
             label="Saldos pendientes"
