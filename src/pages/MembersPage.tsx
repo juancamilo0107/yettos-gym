@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider'
 import { Alert, Button, Card, Input, PageHeader, Spinner } from '../components/ui'
 import { Icon } from '../components/Icon'
@@ -21,16 +21,26 @@ export default function MembersPage() {
   const [balances, setBalances] = useState<Record<string, number>>({})
   const frontDesk = canEditMembers(profile?.role)
   const [error, setError] = useState('')
+  const [params, setParams] = useSearchParams()
+  const onlyDebt = frontDesk && params.get('saldo') === '1'
+  const debtTotal = onlyDebt ? Object.values(balances).reduce((a, b) => a + b, 0) : 0
 
   useEffect(() => {
     let cancelled = false
     const t = setTimeout(async () => {
+      let debts: Record<string, number> | null = null
+      if (onlyDebt) {
+        const { data: b, error: be } = await supabase.from('member_balances').select('member_id, balance')
+        if (cancelled) return
+        if (be) return setError(errorMessage(be))
+        debts = Object.fromEntries(((b as { member_id: string; balance: string }[]) ?? []).map((x) => [x.member_id, Number(x.balance)]))
+      }
       let q = supabase
         .from('member_summary')
         .select('*')
         .order('first_names')
         .order('last_names')
-        .limit(LIMIT)
+      q = debts ? q.in('id', Object.keys(debts).length ? Object.keys(debts) : ['00000000-0000-0000-0000-000000000000']) : q.limit(LIMIT)
       // Cada palabra debe aparecer en el nombre, apellido o documento (sin importar tildes).
       for (const word of normalizeSearch(query).split(/\s+/).filter(Boolean)) {
         q = q.ilike('search_text', `%${word.replace(/[%_\\]/g, '')}%`)
@@ -41,6 +51,10 @@ export default function MembersPage() {
       setError('')
       const list = data as MemberSummary[]
       setMembers(list)
+      if (debts) {
+        setBalances(debts)
+        return
+      }
       // El saldo solo lo ve quien maneja dinero (no el Entrenador).
       if (frontDesk && list.length) {
         const { data: b } = await supabase.from('member_balances').select('member_id, balance').in('member_id', list.map((m) => m.id))
@@ -51,7 +65,7 @@ export default function MembersPage() {
       cancelled = true
       clearTimeout(t)
     }
-  }, [query, frontDesk])
+  }, [query, frontDesk, onlyDebt])
 
   return (
     <>
@@ -72,13 +86,23 @@ export default function MembersPage() {
           aria-label="Buscar usuario"
         />
       </div>
+      {frontDesk && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <Button variant={onlyDebt ? 'primary' : 'secondary'} onClick={() => setParams(onlyDebt ? {} : { saldo: '1' })}>
+            {onlyDebt ? 'Ver todos' : 'Solo los que deben'}
+          </Button>
+          {onlyDebt && members && (
+            <span className="text-sm text-muted">{members.length} {members.length === 1 ? 'usuario debe' : 'usuarios deben'} · Total <span className="font-semibold text-danger">{formatMoney(debtTotal)}</span></span>
+          )}
+        </div>
+      )}
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       <Card>
         {!members ? (
           <Spinner />
         ) : members.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted">
-            {query ? 'No hay usuarios que coincidan con la búsqueda.' : 'Todavía no hay usuarios registrados.'}
+            {onlyDebt ? 'Nadie tiene saldo pendiente.' : query ? 'No hay usuarios que coincidan con la búsqueda.' : 'Todavía no hay usuarios registrados.'}
           </p>
         ) : (
           <ul className="-my-2 divide-y divide-line/60">
@@ -109,7 +133,7 @@ export default function MembersPage() {
             })}
           </ul>
         )}
-        {members && members.length === LIMIT && (
+        {!onlyDebt && members && members.length === LIMIT && (
           <p className="mt-3 text-center text-xs text-muted">Se muestran los primeros {LIMIT}. Escribe en el buscador para encontrar a alguien.</p>
         )}
       </Card>

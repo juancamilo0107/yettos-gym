@@ -109,6 +109,7 @@ export default function HomePage() {
           />
           <Stat
             label="Saldos pendientes"
+            to="/socios?saldo=1"
             value={formatMoney(stats.pending_balance ?? 0)}
             tone={Number(stats.pending_balance) > 0 ? 'danger' : undefined}
             note={`${stats.members_with_balance ?? 0} usuarios deben`}
